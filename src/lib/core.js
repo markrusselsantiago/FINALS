@@ -1,0 +1,160 @@
+export const KEY = "gai-prototype-v1";
+export const SESSION_MS = 288e5;
+
+export const CATS = ["Glass", "Aluminum", "Accessories", "Hardware", "Rubber", "Other"];
+export const UNITS = ["piece", "meter", "feet", "sheet", "box", "roll", "tube", "set", "liter", "kilogram", "other"];
+export const PERMS = { inventory: "Inventory", transactions: "Stock in/out", reports: "Reports", inquiries: "Inquiries" };
+export const CO = { name: "Nick's Glass & Aluminum" };
+export const BK = { New: "i", Contacted: "w", Quoted: "w", Completed: "ok", Paid: "ok", Pending: "w", in: "ok", out: "w", Active: "ok" };
+
+export const P = (n) =>
+  "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const Q = (n) => Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 4 });
+export const R = (n) => Math.round(n * 100) / 100;
+export const R4 = (n) => Math.round(n * 1e4) / 1e4;
+export const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+export const now = () => new Date().toLocaleString("sv-SE");
+export const today = () => now().slice(0, 10);
+export const bad = (message) => {
+  throw new Error(message);
+};
+export const nid = (list) => list.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+
+// prototype-only hash (the real system uses scrypt on the server)
+export const hash = (s) => {
+  let a = 5381;
+  for (const c of s) a = ((a * 33) ^ c.charCodeAt(0)) >>> 0;
+  return a.toString(36);
+};
+
+export function str(value, label, max = 200, required = 1) {
+  const v = String(value ?? "").trim();
+  if (required && !v) bad(label + " is required.");
+  if (v.length > max) bad(label + " is too long (max " + max + ").");
+  return v;
+}
+
+export function num(value, label, min = 0, required = 1) {
+  if ((value === "" || value == null) && !required) return 0;
+  const n = Number(value);
+  if (!Number.isFinite(n)) bad(label + " must be a number.");
+  if (n < min) bad(label + " cannot be less than " + min + ".");
+  return n;
+}
+
+export function seed() {
+  const m = (id, code, name, category, unit, quantity, min_stock, cost_price, selling_price) => ({
+    id, code, name, category, unit, quantity, min_stock, cost_price, selling_price, archived: 0,
+  });
+  const items = [
+    m(1, "GLS-001", "Tempered glass 10mm", "Glass", "sheet", 24, 10, 2200, 3100),
+    m(2, "GLS-002", "Clear mirror 5mm", "Glass", "sheet", 6, 8, 950, 1450),
+    m(3, "ALU-001", "Aluminum profile 6m (white)", "Aluminum", "piece", 60, 20, 780, 1050),
+    m(4, "ALU-002", "Sliding window frame set", "Aluminum", "set", 4, 5, 3200, 4600),
+    m(5, "ACC-001", "Roller & track set", "Accessories", "set", 35, 15, 180, 320),
+    m(6, "ACC-002", "Door handle (stainless)", "Accessories", "piece", 0, 10, 260, 450),
+    m(7, "RUB-001", "Rubber gasket", "Rubber", "roll", 12, 5, 640, 900),
+    m(8, "HRD-001", "Silicone sealant", "Hardware", "tube", 40, 24, 95, 160),
+  ];
+  const at = now();
+  const tx = items
+    .filter((i) => i.quantity > 0)
+    .map((i, k) => ({
+      id: k + 1, item_id: i.id, type: "in", quantity: i.quantity, unit: i.unit,
+      unit_cost: i.cost_price, unit_price: i.selling_price, reason: "Opening stock",
+      supplier: "", project_ref: "", user: "Owner", at,
+    }))
+    .reverse();
+  const q = (id, name, contact, subject, message, kind, status) => ({
+    id, name, contact, subject, message, kind, status, notes: "", at, updated_at: "",
+  });
+  return {
+    items,
+    tx,
+    session: null,
+    theme: "light",
+    runs: [],
+    pays: [],
+    act: [{ at, user: "System", action: "SEED", detail: "Demo data created" }],
+    users: [
+      { id: 1, email: "owner@demo.com", name: "Owner", role: "owner", perms: [], pw: hash("owner123"), active: 1 },
+      { id: 2, email: "secretary@demo.com", name: "Maria Santos", role: "secretary", perms: Object.keys(PERMS), pw: hash("secret123"), active: 1 },
+      { id: 3, email: "staff@demo.com", name: "Jun Reyes", role: "staff", perms: ["transactions"], pw: hash("staff1234"), active: 1 },
+    ],
+    inq: [
+      q(1, "Ana Cruz", "0917 555 0101", "Quotation request", "Need 3 sliding windows, 1.2m x 1.5m each, for a house in Makati.", "quotation", "New"),
+      q(2, "Ben Lim", "ben@example.com", "Shower enclosure price", "How much for a frameless tempered glass shower enclosure?", "inquiry", "New"),
+      q(3, "Cafe Verde", "0928 555 0102", "Storefront glass", "We need a storefront replacement next month.", "quotation", "Contacted"),
+    ],
+    emps: [
+      { id: 1, emp_no: "E-001", name: "Pedro Dizon", position: "Fabricator", status: "Active", pay_type: "daily", rate: 650 },
+      { id: 2, emp_no: "E-002", name: "Lito Ramos", position: "Installer", status: "Active", pay_type: "daily", rate: 700 },
+      { id: 3, emp_no: "E-003", name: "Maria Santos", position: "Secretary", status: "Active", pay_type: "monthly", rate: 18000 },
+    ],
+  };
+}
+
+export function loadDB() {
+  let db = null;
+  try {
+    db = JSON.parse(localStorage.getItem(KEY));
+  } catch {}
+  return db && db.items ? db : seed();
+}
+
+export function saveDB(db) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
+
+export function sessionUser(db) {
+  const s = db.session;
+  return s && s.exp > Date.now() ? db.users.find((u) => u.id === s.uid && u.active) || null : null;
+}
+
+export function can(user, perm) {
+  return (
+    !!user &&
+    (perm === "any" ||
+      (perm === "owner" ? user.role === "owner" : user.role === "owner" || user.perms.includes(perm)))
+  );
+}
+
+export function withLog(db, user, action, detail = "") {
+  const entry = { at: now(), user: user?.name || "System", action, detail };
+  return { ...db, act: [entry, ...(db.act || [])].slice(0, 300) };
+}
+
+const DARK = {
+  "--bg": "#12171e", "--sf": "#1b222c", "--tx": "#e8edf3", "--mu": "#97a3b3", "--bd": "#2c3644",
+  "--pr": "#4aa8e0", "--ok": "#1a8f5a", "--wn": "#c77700", "--dg": "#c0392b", "--sh": "0 0 0 transparent",
+};
+const LIGHT = {
+  "--bg": "#f5f7fa", "--sf": "#fff", "--tx": "#1b2430", "--mu": "#667085", "--bd": "#e1e6ee",
+  "--pr": "#0e6ba8", "--ok": "#1a8f5a", "--wn": "#c77700", "--dg": "#c0392b", "--sh": "0 2px 10px #0001",
+};
+
+export function applyTheme(theme) {
+  const colors = theme === "dark" ? DARK : LIGHT;
+  document.documentElement.dataset.t = theme;
+  Object.entries(colors).forEach(([name, value]) => document.documentElement.style.setProperty(name, value));
+}
+
+export function download(name, text, type) {
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(new Blob([text], { type })),
+    download: name,
+  });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+export function exportCsv(name, rows) {
+  download(
+    name,
+    "\ufeff" + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n"),
+    "text/csv",
+  );
+}
