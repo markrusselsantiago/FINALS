@@ -1,15 +1,83 @@
 export const KEY = "gai-prototype-v1";
 export const SESSION_MS = 288e5;
 
-export const CATS = ["Glass", "Aluminum", "Accessories", "Hardware", "Rubber", "Other"];
+export const CATS = ["Aluminum", "Glass", "Accessories", "Others"];
+export const LEGACY_CATEGORIES = { Hardware: "Accessories", Rubber: "Accessories", Other: "Others" };
+export const categoryName = (category) =>
+  Object.prototype.hasOwnProperty.call(LEGACY_CATEGORIES, category) ? LEGACY_CATEGORIES[category] : category;
+export const ALUMINUM_TYPES = [
+  "798 Series",
+  "900 Series",
+  "38 Series",
+  "50 Series",
+  "45 Profile",
+  "75 Series",
+  "Traditional Profiles",
+  "Mullion Series",
+  "Grill Designs",
+  "Secondary Sections",
+  "Other Profile",
+];
+export const ACCESSORY_TYPES = [
+  "Rollers",
+  "Guides",
+  "Brackets",
+  "Locks",
+  "Handles",
+  "Gaskets",
+  "Seals",
+  "Hinges",
+  "Patches",
+  "Door closers",
+  "Screens",
+  "Mesh",
+  "Sealants",
+  "Glazing",
+  "Fasteners",
+  "Tools",
+  "Other accessory",
+];
+export const ALUMINUM_COLORS = [
+  "Wood 1",
+  "Wood 2",
+  "Wood 3",
+  "Matte Gray",
+  "Glossy Gray",
+  "Brown",
+  "Matte Black",
+  "White",
+];
+export const GLASS_COLORS = ["Brown", "Smoke", "Reflective", "Clear"];
+export const ACCESSORY_COLORS = ["White", "Black", "Silver", "Brown"];
 export const UNITS = ["piece", "meter", "feet", "sheet", "box", "roll", "tube", "set", "liter", "kilogram", "other"];
+export const DEFAULT_UNIT_BY_CATEGORY = {
+  Glass: "sheet",
+  Aluminum: "piece",
+  Accessories: "piece",
+  Others: "piece",
+};
 export const PERMS = { inventory: "Inventory", transactions: "Stock in/out", reports: "Reports", inquiries: "Inquiries" };
+export const SYSTEM_ROLES = ["owner", "secretary"];
 export const CO = { name: "Nick's Glass & Aluminum" };
 export const BK = { New: "i", Contacted: "w", Quoted: "w", Completed: "ok", Paid: "ok", Pending: "w", in: "ok", out: "w", Active: "ok" };
+const ITEM_CODE_PREFIX = {
+  Glass: "GLS",
+  Aluminum: "ALU",
+  Accessories: "ACC",
+  Hardware: "HRD",
+  Rubber: "RUB",
+  Other: "OTH",
+  Others: "OTH",
+};
 
 export const P = (n) =>
   "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const Q = (n) => Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 4 });
+export const unitLabel = (unit) => {
+  const value = String(unit ?? "");
+  return value ? value[0].toUpperCase() + value.slice(1) : "";
+};
+export const minStockLevel = (item) => Math.max(10, Number(item?.min_stock) || 0);
 export const R = (n) => Math.round(n * 100) / 100;
 export const R4 = (n) => Math.round(n * 1e4) / 1e4;
 export const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
@@ -19,6 +87,17 @@ export const bad = (message) => {
   throw new Error(message);
 };
 export const nid = (list) => list.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+
+export function nextItemCode(items, category) {
+  const prefix = ITEM_CODE_PREFIX[category];
+  if (!prefix) return bad("Select a valid item category.");
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`, "i");
+  const highest = items.reduce((max, item) => {
+    const match = pattern.exec(String(item.code ?? ""));
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `${prefix}-${String(highest + 1).padStart(3, "0")}`;
+}
 
 // prototype-only hash (the real system uses scrypt on the server)
 export const hash = (s) => {
@@ -53,8 +132,8 @@ export function seed() {
     m(4, "ALU-002", "Sliding window frame set", "Aluminum", "set", 4, 5, 3200, 4600),
     m(5, "ACC-001", "Roller & track set", "Accessories", "set", 35, 15, 180, 320),
     m(6, "ACC-002", "Door handle (stainless)", "Accessories", "piece", 0, 10, 260, 450),
-    m(7, "RUB-001", "Rubber gasket", "Rubber", "roll", 12, 5, 640, 900),
-    m(8, "HRD-001", "Silicone sealant", "Hardware", "tube", 40, 24, 95, 160),
+    m(7, "RUB-001", "Rubber gasket", "Accessories", "roll", 12, 5, 640, 900),
+    m(8, "HRD-001", "Silicone sealant", "Accessories", "tube", 40, 24, 95, 160),
   ];
   const at = now();
   const tx = items
@@ -73,13 +152,13 @@ export function seed() {
     tx,
     session: null,
     theme: "light",
+    secretaryAccessVersion: 1,
     runs: [],
     pays: [],
     act: [{ at, user: "System", action: "SEED", detail: "Demo data created" }],
     users: [
       { id: 1, email: "owner@demo.com", name: "Owner", role: "owner", perms: [], pw: hash("owner123"), active: 1 },
-      { id: 2, email: "secretary@demo.com", name: "Maria Santos", role: "secretary", perms: Object.keys(PERMS), pw: hash("secret123"), active: 1 },
-      { id: 3, email: "staff@demo.com", name: "Jun Reyes", role: "staff", perms: ["transactions"], pw: hash("staff1234"), active: 1 },
+      { id: 2, email: "secretary@demo.com", name: "Maria Santos", role: "secretary", perms: [], pw: hash("secret123"), active: 1 },
     ],
     inq: [
       q(1, "Ana Cruz", "0917 555 0101", "Quotation request", "Need 3 sliding windows, 1.2m x 1.5m each, for a house in Makati.", "quotation", "New"),
@@ -87,9 +166,9 @@ export function seed() {
       q(3, "Cafe Verde", "0928 555 0102", "Storefront glass", "We need a storefront replacement next month.", "quotation", "Contacted"),
     ],
     emps: [
-      { id: 1, emp_no: "E-001", name: "Pedro Dizon", position: "Fabricator", status: "Active", pay_type: "daily", rate: 650 },
+      { id: 1, emp_no: "E-001", name: "Pedro Dizon", position: "Helper", status: "Active", pay_type: "daily", rate: 650 },
       { id: 2, emp_no: "E-002", name: "Lito Ramos", position: "Installer", status: "Active", pay_type: "daily", rate: 700 },
-      { id: 3, emp_no: "E-003", name: "Maria Santos", position: "Secretary", status: "Active", pay_type: "monthly", rate: 18000 },
+      { id: 3, emp_no: "E-003", name: "Maria Santos", position: "Secretary", status: "Active", pay_type: "daily", rate: 18000 },
     ],
   };
 }
@@ -99,7 +178,29 @@ export function loadDB() {
   try {
     db = JSON.parse(localStorage.getItem(KEY));
   } catch {}
-  return db && db.items ? db : seed();
+  if (!db || !db.items) return seed();
+  let changed = false;
+  if (Array.isArray(db.emps)) {
+    const emps = db.emps.map((employee) =>
+      employee.pay_type === "daily" ? employee : { ...employee, pay_type: "daily" },
+    );
+    if (emps.some((employee, index) => employee !== db.emps[index])) {
+      db = { ...db, emps };
+      changed = true;
+    }
+  }
+  if (db.secretaryAccessVersion !== 1) {
+    db = {
+      ...db,
+      users: (db.users || []).map((user) =>
+        user.role === "secretary" ? { ...user, perms: [] } : user,
+      ),
+      secretaryAccessVersion: 1,
+    };
+    changed = true;
+  }
+  if (changed) saveDB(db);
+  return db;
 }
 
 export function saveDB(db) {
@@ -108,17 +209,22 @@ export function saveDB(db) {
   } catch {}
 }
 
+export function canAccessSystem(user) {
+  return !!user && SYSTEM_ROLES.includes(user.role);
+}
+
 export function sessionUser(db) {
   const s = db.session;
-  return s && s.exp > Date.now() ? db.users.find((u) => u.id === s.uid && u.active) || null : null;
+  if (!s || s.exp <= Date.now()) return null;
+  const user = db.users.find((u) => u.id === s.uid && u.active) || null;
+  return canAccessSystem(user) ? user : null;
 }
 
 export function can(user, perm) {
-  return (
-    !!user &&
-    (perm === "any" ||
-      (perm === "owner" ? user.role === "owner" : user.role === "owner" || user.perms.includes(perm)))
-  );
+  if (!canAccessSystem(user)) return false;
+  if (perm === "any") return true;
+  if (perm === "owner") return user.role === "owner";
+  return user.role === "owner" || (Array.isArray(user.perms) && user.perms.includes(perm));
 }
 
 export function withLog(db, user, action, detail = "") {

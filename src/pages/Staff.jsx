@@ -1,59 +1,209 @@
-import { useState } from "react";
-import { Badge, FormDialog, Table } from "../lib/ui.jsx";
+import { useEffect, useRef, useState } from "react";
+import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
 import {
   BK, PERMS, P, SESSION_MS, bad, download, hash, nid, num, seed, str, today, withLog,
 } from "../lib/core.js";
 import { toast } from "../lib/toast.jsx";
+
+const EMPLOYEE_POSITIONS = ["Secretary", "Installer", "Helper"];
+
+function EmployeeDialog({ employee, onSubmit, onClose }) {
+  const ref = useRef(null);
+  const [position, setPosition] = useState(employee?.position ?? EMPLOYEE_POSITIONS[0]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    values.perms = [...form.querySelectorAll('input[name="perms"]:checked')].map((input) => input.value);
+    try {
+      await onSubmit(values);
+      onClose();
+    } catch (submitError) {
+      setError(submitError.message);
+    }
+  }
+
+  const nameParts = employeeNameParts(employee);
+  const positions =
+    employee?.position && !EMPLOYEE_POSITIONS.includes(employee.position)
+      ? [...EMPLOYEE_POSITIONS, employee.position]
+      : EMPLOYEE_POSITIONS;
+
+  return (
+    <dialog ref={ref} onClose={onClose}>
+      <h2>{employee ? "Edit employee" : "Add employee"}</h2>
+      {error && <div className="msg">{error}</div>}
+      <form onSubmit={submit}>
+        <div className="fg">
+          <label className="fl">
+            First name *
+            <input name="first_name" defaultValue={nameParts.firstName} required maxLength={60} />
+          </label>
+          <label className="fl">
+            Middle name
+            <input name="middle_name" defaultValue={nameParts.middleName} maxLength={60} />
+          </label>
+          <label className="fl">
+            Last name *
+            <input name="last_name" defaultValue={nameParts.lastName} required maxLength={60} />
+          </label>
+          <label className="fl">
+            Contact number *
+            <input
+              name="contact"
+              type="tel"
+              defaultValue={employee?.contact}
+              required
+              maxLength={30}
+            />
+          </label>
+          <label className="fl">
+            Position *
+            <select
+              name="position"
+              value={position}
+              onChange={(event) => setPosition(event.target.value)}
+            >
+              {positions.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+          <label className="fl">
+            Status
+            <select name="status" defaultValue={employee?.status ?? "Active"}>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </label>
+          <label className="fl">
+            Daily rate (₱) *
+            <input
+              name="rate"
+              type="number"
+              defaultValue={employee?.rate}
+              min="0"
+              step="0.01"
+              required
+            />
+          </label>
+          {!employee && position === "Secretary" && (
+            <>
+              <label className="fl">
+                Login email *
+                <input name="account_email" type="email" required maxLength={200} />
+              </label>
+              <label className="fl">
+                Login password *
+                <input name="account_password" type="password" required minLength={8} />
+              </label>
+              <fieldset>
+                <legend className="mu">Allowed modules</legend>
+                {Object.entries(PERMS).map(([key, label]) => (
+                  <label className="ck" key={key}>
+                    <input type="checkbox" name="perms" value={key} /> {label}
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          )}
+        </div>
+        <div className="act">
+          <button type="button" className="btn s" onClick={onClose}>Close</button>
+          <button className="btn">Save</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function nextEmployeeId(employees) {
+  const highest = employees.reduce((max, employee) => {
+    const match = /^E-(\d+)$/i.exec(String(employee.emp_no ?? ""));
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `E-${String(highest + 1).padStart(3, "0")}`;
+}
+
+function employeeNameParts(employee) {
+  const parts = String(employee?.name ?? "").trim().split(/\s+/).filter(Boolean);
+  return {
+    firstName: employee?.first_name ?? parts[0] ?? "",
+    middleName: employee?.middle_name ?? (parts.length > 2 ? parts.slice(1, -1).join(" ") : ""),
+    lastName: employee?.last_name ?? (parts.length > 1 ? parts[parts.length - 1] : ""),
+  };
+}
 
 export default function Staff({ db, user, commit, ask }) {
   const [modal, setModal] = useState(null); // { kind: "acct" | "emp", row }
 
   function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
-    const email = str(o.email, "Email").toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) bad("Enter a valid email address.");
+    const email = x.email;
     if (o.password && o.password.length < 8) bad("Password must be at least 8 characters.");
-    if (!x && db.users.some((z) => z.email === email)) bad("That email is already registered.");
 
-    if (x) {
-      const updated = {
-        ...x,
-        name,
-        role: o.role,
-        perms: o.perms,
-        active: o.active ? 1 : 0,
-        ...(o.password ? { pw: hash(o.password) } : {}),
-      };
-      commit(
-        withLog(
-          { ...db, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
-          user,
-          "STAFF_EDIT",
-          `${x.email} role=${o.role} active=${!!o.active}`,
-        ),
-      );
-    } else {
-      const account = {
-        id: nid(db.users), email, name, role: o.role, perms: o.perms,
-        pw: o.password ? hash(o.password) : null, active: 1,
-      };
-      commit(
-        withLog({ ...db, users: [...db.users, account] }, user, "STAFF_ADD", `${email} (${o.role}) ${o.perms.join(",")}`),
-      );
-    }
+    const updated = {
+      ...x,
+      name,
+      role: "secretary",
+      perms: o.perms,
+      active: o.active ? 1 : 0,
+      ...(o.password ? { pw: hash(o.password) } : {}),
+    };
+    commit(
+      withLog(
+        { ...db, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
+        user,
+        "STAFF_EDIT",
+        `${email} role=secretary active=${!!o.active}`,
+      ),
+    );
     toast("Staff account saved.", "ok");
   }
 
   function saveEmployee(x, o) {
+    const firstName = str(o.first_name, "First name", 60);
+    const middleName = str(o.middle_name, "Middle name", 60, 0);
+    const lastName = str(o.last_name, "Last name", 60);
     const f = {
-      emp_no: str(o.emp_no, "Employee ID", 30),
-      name: str(o.name, "Name", 100),
+      emp_no: x?.emp_no ?? nextEmployeeId(db.emps),
+      first_name: firstName,
+      middle_name: middleName,
+      last_name: lastName,
+      name: [firstName, middleName, lastName].filter(Boolean).join(" "),
+      contact: str(o.contact, "Contact number", 30),
       position: str(o.position, "Position", 100),
       status: o.status,
-      pay_type: o.pay_type,
+      pay_type: "daily",
       rate: num(o.rate, "Rate"),
     };
+    if (!EMPLOYEE_POSITIONS.includes(f.position) && f.position !== x?.position)
+      bad("Choose Secretary, Installer, or Helper as the position.");
     if (db.emps.some((z) => z.id !== x?.id && z.emp_no === f.emp_no)) bad("That Employee ID already exists.");
+    const createsSecretaryAccount = !x && f.position === "Secretary";
+    let account = null;
+    if (createsSecretaryAccount) {
+      const email = str(o.account_email, "Login email", 200).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) bad("Enter a valid email address.");
+      if (db.users.some((existing) => existing.email === email)) bad("That email is already registered.");
+      if (!o.account_password || o.account_password.length < 8)
+        bad("Login password must be at least 8 characters.");
+      account = {
+        id: nid(db.users),
+        email,
+        name: f.name,
+        role: "secretary",
+        perms: o.perms,
+        pw: hash(o.account_password),
+        active: 1,
+      };
+    }
 
     if (x) {
       commit(
@@ -65,11 +215,23 @@ export default function Staff({ db, user, commit, ask }) {
         ),
       );
     } else {
+      let next = { ...db, emps: [...db.emps, { id: nid(db.emps), ...f }] };
+      if (account) {
+        next = withLog(next, user, "STAFF_ADD", `${account.email} (secretary) ${account.perms.join(",")}`);
+        next = { ...next, users: [...db.users, account] };
+      }
       commit(
-        withLog({ ...db, emps: [...db.emps, { id: nid(db.emps), ...f }] }, user, "EMPLOYEE_ADD", `${f.emp_no} ${f.name}`),
+        withLog(next, user, "EMPLOYEE_ADD", `${f.emp_no} ${f.name}${account ? `; login ${account.email}` : ""}`),
       );
     }
-    toast("Employee saved.", "ok");
+    toast(
+      x
+        ? "Employee saved."
+        : account
+          ? `Employee ${f.emp_no} and Secretary account added.`
+          : `Employee added with ID ${f.emp_no}.`,
+      "ok",
+    );
   }
 
   async function backup() {
@@ -111,75 +273,85 @@ export default function Staff({ db, user, commit, ask }) {
   }
 
   const accountFields = (x) => [
-    { l: "Full name *", n: "name", v: x?.name },
-    { l: "Email *", n: "email", t: "email", v: x?.email, readOnly: !!x },
-    {
-      l: "Role", n: "role", t: "select",
-      o: [["secretary", "Secretary"], ["staff", "Other staff"]],
-      v: x?.role || "secretary",
-    },
-    { l: "Allowed modules", n: "perms", t: "checks", o: Object.entries(PERMS), v: x ? x.perms : Object.keys(PERMS) },
+    { l: "Full name *", n: "name", v: x.name },
+    { l: "Email", n: "email", v: x.email, readOnly: true },
+    { l: "Allowed modules", n: "perms", t: "checks", o: Object.entries(PERMS), v: x.perms },
     { l: x ? "New password (blank = keep current)" : "Password (min 8 characters)", n: "password", t: "password" },
-    ...(x ? [{ l: "Account active", n: "active", t: "check", v: x.active }] : []),
+    { l: "Account active", n: "active", t: "check", v: x.active },
   ];
 
-  const employeeFields = (x) => [
-    { l: "Employee ID *", n: "emp_no", v: x?.emp_no },
-    { l: "Full name *", n: "name", v: x?.name },
-    { l: "Position *", n: "position", v: x?.position },
-    { l: "Status", n: "status", t: "select", o: ["Active", "Inactive"], v: x?.status },
-    {
-      l: "Pay type", n: "pay_type", t: "select",
-      o: [["daily", "Daily rate"], ["monthly", "Monthly salary"]],
-      v: x?.pay_type,
-    },
-    { l: "Rate (₱) *", n: "rate", t: "number", v: x?.rate, step: "0.01" },
-  ];
+  const accounts = db.users.filter((x) => x.role === "owner" || x.role === "secretary");
+  const secretaryAccounts = accounts.filter((x) => x.role === "secretary");
+  const accountsWithAccess = secretaryAccounts.filter(
+    (x) => Array.isArray(x.perms) && x.perms.length > 0,
+  ).length;
 
   return (
     <>
-      <h2>
-        Staff accounts <Badge>Owner only</Badge>
-      </h2>
-      <p className="mu">
-        People who can sign in to this dashboard. The owner account is fixed. Everyone else gets only the access you tick.
-      </p>
-      <div className="bar">
-        <button className="btn" onClick={() => setModal({ kind: "acct", row: null })}>
-          + Add staff account
-        </button>
-        <button className="btn s" onClick={backup}>
-          Download database backup
-        </button>
-        <label className="btn s">
-          Restore backup
-          <input type="file" accept=".json" hidden onChange={restore} />
-        </label>
-        <button className="btn s" onClick={resetDemo}>
-          Reset demo data
-        </button>
-      </div>
-      <Table
-        cols={[{ label: "Name" }, { label: "Email" }, { label: "Role" }, { label: "Access" }, { label: "Status" }, { label: "" }]}
-        rows={db.users.map((x) => ({
-          key: x.id,
-          cells: [
-            x.name,
-            x.email,
-            <span className="capitalize">{x.role}</span>,
-            x.role === "owner" ? "Full access" : x.perms.map((p) => PERMS[p]).join(", ") || <span className="mu">None</span>,
-            <Badge k={x.active ? "ok" : "d"}>{x.active ? "Active" : "Disabled"}</Badge>,
-            x.role === "owner" ? "" : (
-              <button className="btn s sm" onClick={() => setModal({ kind: "acct", row: x })}>
-                Edit
-              </button>
-            ),
-          ],
-        }))}
-      />
+      <section className="account-section">
+        <div className="account-heading">
+          <div>
+            <h2>Staff Accounts <Badge>Access Management</Badge></h2>
+          </div>
+          <div className="bar account-tools">
+            <button className="btn s" onClick={backup}>Download database backup</button>
+            <label className="btn s">
+              Restore backup
+              <input type="file" accept=".json" hidden onChange={restore} />
+            </label>
+            <button className="btn s" onClick={resetDemo}>Reset demo data</button>
+          </div>
+        </div>
+        <Stats
+          items={[
+            ["Secretary accounts", secretaryAccounts.length, "i"],
+            ["Active secretaries", secretaryAccounts.filter((x) => x.active).length, "i"],
+            ["With module access", accountsWithAccess, accountsWithAccess ? "i" : "w"],
+          ]}
+        />
+        <div className="account-list-heading">
+          <div>
+            <h3>System Account List</h3>
+            <span className="mu">{accounts.length} total accounts</span>
+          </div>
+        </div>
+        <Table
+          className="account-table"
+          cols={[{ label: "Name" }, { label: "Email" }, { label: "Role" }, { label: "Module access" }, { label: "Status" }, { label: "" }]}
+          rows={accounts.map((x) => {
+            const permissions = (Array.isArray(x.perms) ? x.perms : [])
+              .map((permission) => PERMS[permission])
+              .filter(Boolean);
+            return {
+              key: x.id,
+              cells: [
+                <strong>{x.name}</strong>,
+                x.email,
+                <Badge k={x.role === "owner" ? "i" : ""}>{x.role}</Badge>,
+                x.role === "owner" ? (
+                  <Badge k="ok">Full access</Badge>
+                ) : permissions.length ? (
+                  <div className="account-permissions">
+                    {permissions.map((permission) => <Badge key={permission}>{permission}</Badge>)}
+                  </div>
+                ) : (
+                  <span className="mu">No modules assigned</span>
+                ),
+                <Badge k={x.active ? "ok" : "d"}>{x.active ? "Active" : "Disabled"}</Badge>,
+                x.role === "owner" ? "" : (
+                  <button className="btn s sm" onClick={() => setModal({ kind: "acct", row: x })}>
+                    Edit access
+                  </button>
+                ),
+              ],
+            };
+          })}
+          empty="No Staff Accounts."
+        />
+      </section>
 
       <h2>
-        Employee records <Badge>Owner only</Badge>
+        Employee Records <Badge>Payroll</Badge>
       </h2>
       <div className="bar">
         <button className="btn" onClick={() => setModal({ kind: "emp", row: null })}>
@@ -187,46 +359,39 @@ export default function Staff({ db, user, commit, ask }) {
         </button>
       </div>
       <Table
-        cols={[{ label: "ID" }, { label: "Name" }, { label: "Position" }, { label: "Status" }, { label: "Pay type" }, { label: "Rate", n: true }, { label: "" }]}
+        className="employee-table"
+        cols={[{ label: "ID" }, { label: "Name" }, { label: "Contact" }, { label: "Position" }, { label: "Status" }, { label: "Rate", n: true }, { label: "" }]}
         rows={db.emps.map((e) => ({
           key: e.id,
           cls: e.status === "Inactive" ? "dim" : undefined,
           cells: [
             e.emp_no,
             e.name,
+            e.contact,
             e.position,
             <Badge k={BK[e.status]}>{e.status}</Badge>,
-            e.pay_type === "daily" ? "Daily" : "Monthly",
             P(e.rate),
             <button className="btn s sm" onClick={() => setModal({ kind: "emp", row: e })}>
               Edit
             </button>,
           ],
         }))}
-        empty="No employees yet. Add your first employee to start payroll."
-      />
-
-      <h2>Activity log</h2>
-      <Table
-        cols={[{ label: "When" }, { label: "Who" }, { label: "Action" }, { label: "Details" }]}
-        rows={db.act.map((a, i) => ({ key: i, cells: [a.at, a.user, <b>{a.action}</b>, a.detail] }))}
-        empty="No activity yet."
+        empty="No Employees."
       />
 
       {modal?.kind === "acct" && (
         <FormDialog
-          key={`acct-${modal.row?.id ?? "new"}`}
-          title={modal.row ? "Edit staff account" : "Add staff account"}
+          key={`acct-${modal.row.id}`}
+          title="Manage Secretary Access"
           fields={accountFields(modal.row)}
           onSubmit={(o) => saveAccount(modal.row, o)}
           onClose={() => setModal(null)}
         />
       )}
       {modal?.kind === "emp" && (
-        <FormDialog
+        <EmployeeDialog
           key={`emp-${modal.row?.id ?? "new"}`}
-          title={modal.row ? "Edit employee" : "Add employee"}
-          fields={employeeFields(modal.row)}
+          employee={modal.row}
           onSubmit={(o) => saveEmployee(modal.row, o)}
           onClose={() => setModal(null)}
         />

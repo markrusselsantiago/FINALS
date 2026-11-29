@@ -1,15 +1,43 @@
 import { useState } from "react";
 import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
-import { CATS, P, Q, UNITS, bad, exportCsv, nid, now, num, str, sum, withLog } from "../lib/core.js";
+import {
+  ACCESSORY_COLORS,
+  ACCESSORY_TYPES,
+  ALUMINUM_COLORS,
+  ALUMINUM_TYPES,
+  CATS,
+  DEFAULT_UNIT_BY_CATEGORY,
+  GLASS_COLORS,
+  P,
+  Q,
+  UNITS,
+  categoryName,
+  exportCsv,
+  minStockLevel,
+  nextItemCode,
+  nid,
+  now,
+  num,
+  str,
+  sum,
+  unitLabel,
+  withLog,
+} from "../lib/core.js";
+import { itemColor, itemDetails, itemThickness, itemType, primaryItem } from "../lib/inventory-items.js";
 import { toast } from "../lib/toast.jsx";
+
+const CUSTOM_TYPE = "__custom_type__";
 
 export default function Inventory({ db, user, commit, ask }) {
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(CATS[0]);
   const [show, setShow] = useState("");
-  const [sort, setSort] = useState("name");
+  const [sort, setSort] = useState("id");
   const [dir, setDir] = useState(1);
   const [modal, setModal] = useState(null); // { item } when open
+  const [formCategory, setFormCategory] = useState(CATS[0]);
+  const [typeChoice, setTypeChoice] = useState("");
+  const [customType, setCustomType] = useState("");
 
   const query = search.trim().toLowerCase();
   const active = db.items.filter((i) => !i.archived);
@@ -17,55 +45,129 @@ export default function Inventory({ db, user, commit, ask }) {
     .filter(
       (i) =>
         (show === "arch" || !i.archived) &&
-        (!query || (i.name + i.code).toLowerCase().includes(query)) &&
-        (!category || i.category === category) &&
-        (show !== "low" || i.quantity <= i.min_stock),
+        (!query || `${i.name}${i.code}${itemType(i)}${itemColor(i)}${itemThickness(i)}`.toLowerCase().includes(query)) &&
+        categoryName(i.category) === category &&
+        (show !== "low" || i.quantity <= minStockLevel(i)),
     )
     .sort((a, b) => {
-      const x = a[sort], y = b[sort];
+      if (sort === "stock-low" || sort === "stock-high") {
+        const direction = sort === "stock-low" ? 1 : -1;
+        const statusRank = (item) =>
+          item.quantity <= 0 ? 0 : item.quantity <= minStockLevel(item) ? 1 : 2;
+        return (
+          (statusRank(a) - statusRank(b) || a.quantity - b.quantity) * direction
+        );
+      }
+      const x =
+        sort === "category"
+          ? categoryName(a.category)
+          : sort === "name"
+            ? primaryItem(a)
+            : sort === "id"
+              ? Number(a.id)
+              : a[sort];
+      const y =
+        sort === "category"
+          ? categoryName(b.category)
+          : sort === "name"
+            ? primaryItem(b)
+            : sort === "id"
+              ? Number(b.id)
+              : b[sort];
       return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * dir;
     });
 
+  const orderValue = ["id", "stock-low", "stock-high"].includes(sort) ? sort : "column";
   const sortBy = (key) => {
     setDir(sort === key && dir === 1 ? -1 : 1);
     setSort(key);
   };
+  const detailsLabel =
+    category === "Aluminum"
+      ? "Color"
+      : category === "Glass"
+        ? "Thickness"
+        : category === "Accessories"
+          ? "Color / thickness"
+          : "Details";
 
   function saveItem(it, o) {
+    const category = categoryName(o.category);
+    const selectedType = o.type === CUSTOM_TYPE ? o.custom_type : o.type;
+    const type =
+      category === "Aluminum"
+        ? str(selectedType, "Aluminum series", 120)
+        : category === "Accessories"
+          ? str(selectedType, "Accessory type", 120)
+          : "";
+    const color =
+      category === "Aluminum" || category === "Glass"
+        ? str(o.color, "Color", 80)
+        : category === "Accessories"
+          ? o.color || ""
+          : "";
+    const thickness =
+      category === "Glass"
+        ? num(o.thickness, "Glass thickness", 0.1)
+        : category === "Accessories" && o.thickness !== "" && o.thickness != null
+          ? num(o.thickness, "Thickness", 0.1)
+          : "";
+    let name;
+    if (category === "Others") {
+      name = str(o.name, "Item name", 120);
+    } else if (it && category === categoryName(it.category) && it.name) {
+      name = it.name;
+    } else if (category === "Aluminum") {
+      name = type;
+    } else if (category === "Glass") {
+      name = `${color} Glass ${Q(thickness)} mm`;
+    } else {
+      name = [type, color, thickness === "" ? "" : `${Q(thickness)} mm`].filter(Boolean).join(" - ");
+    }
+
     const f = {
-      code: str(o.code, "Item code", 40),
-      name: str(o.name, "Item name", 120),
-      category: o.category,
+      name,
+      category,
       unit: o.unit,
-      min_stock: num(o.min_stock, "Minimum stock"),
       cost_price: num(o.cost_price, "Cost price"),
-      selling_price: num(o.selling_price, "Selling price"),
+      type,
+      color,
+      thickness,
     };
-    if (db.items.some((x) => x.id !== it?.id && x.code.toLowerCase() === f.code.toLowerCase()))
-      bad("That item code already exists.");
 
     if (it) {
+      const code = f.category === categoryName(it.category) ? it.code : nextItemCode(db.items, f.category);
       commit(
         withLog(
-          { ...db, items: db.items.map((x) => (x.id === it.id ? { ...x, ...f } : x)) },
+          { ...db, items: db.items.map((x) => (x.id === it.id ? { ...x, ...f, code } : x)) },
           user,
           "ITEM_EDIT",
-          `${f.code} ${f.name}`,
+          `${code} ${f.name}`,
         ),
       );
       toast("Item updated.", "ok");
       return;
     }
 
-    const quantity = num(o.quantity, "Starting quantity", 0, 0);
-    const item = { id: nid(db.items), ...f, quantity, archived: 0 };
+    const quantity = num(o.quantity, "Stock quantity", 0, 0);
+    const supplier = str(o.supplier, "Supplier / Source", 120);
+    const code = nextItemCode(db.items, f.category);
+    const item = {
+      id: nid(db.items),
+      ...f,
+      code,
+      quantity,
+      min_stock: 10,
+      selling_price: 0,
+      archived: 0,
+    };
     const opening =
       quantity > 0
         ? [
             {
               id: nid(db.tx), item_id: item.id, type: "in", quantity, unit: item.unit,
               unit_cost: item.cost_price, unit_price: item.selling_price, reason: "Opening stock",
-              supplier: "", project_ref: "", user: user.name, at: now(),
+              supplier, project_ref: "", user: user.name, at: now(),
             },
           ]
         : [];
@@ -74,10 +176,10 @@ export default function Inventory({ db, user, commit, ask }) {
         { ...db, items: [...db.items, item], tx: [...opening, ...db.tx] },
         user,
         "ITEM_ADD",
-        `${f.code} ${f.name}`,
+        `${code} ${f.name}`,
       ),
     );
-    toast("Item added.", "ok");
+    toast(`Item added as ${code}.`, "ok");
   }
 
   async function toggleArchive(it) {
@@ -105,33 +207,129 @@ export default function Inventory({ db, user, commit, ask }) {
 
   function exportList() {
     exportCsv("inventory.csv", [
-      ["Code", "Name", "Category", "Unit", "Quantity", "Min stock", "Cost price", "Selling price", "Value at cost", "Archived"],
+      ["Code", "Name", "Category", "Type / series", "Color", "Thickness (mm)", "Unit", "Quantity", "Cost price", "Value at cost", "Archived"],
       ...list.map((i) => [
-        i.code, i.name, i.category, i.unit, i.quantity, i.min_stock, i.cost_price, i.selling_price,
+        i.code, i.name, categoryName(i.category), itemType(i), itemColor(i), itemThickness(i), i.unit, i.quantity, i.cost_price,
         i.quantity * i.cost_price, i.archived ? "Yes" : "No",
       ]),
     ]);
   }
 
-  const fieldsFor = (it) => [
-    { l: "Item code *", n: "code", v: it?.code, maxLength: 40, placeholder: "ALU-001" },
-    { l: "Item name *", n: "name", v: it?.name },
-    { l: "Category", n: "category", t: "select", o: CATS, v: it?.category },
-    { l: "Unit of measure", n: "unit", t: "select", o: UNITS, v: it?.unit },
-    { l: "Minimum stock", n: "min_stock", t: "number", v: it?.min_stock ?? 0, step: "any" },
-    ...(it ? [] : [{ l: "Starting quantity", n: "quantity", t: "number", v: 0, step: "any" }]),
-    { l: "Cost price (₱)", n: "cost_price", t: "number", v: it?.cost_price ?? 0, step: "0.01" },
-    { l: "Selling price (₱)", n: "selling_price", t: "number", v: it?.selling_price ?? 0, step: "0.01" },
-  ];
+  const fieldsFor = (it, selectedCategory) => {
+    const categoryValue = selectedCategory ?? categoryName(it?.category ?? CATS[0]);
+    const isSameCategory = !it || categoryValue === categoryName(it.category);
+    const typeOptions =
+      categoryValue === "Aluminum" ? ALUMINUM_TYPES : categoryValue === "Accessories" ? ACCESSORY_TYPES : null;
+    const currentType = isSameCategory ? itemType(it) : "";
+    const hasCustomType = Boolean(it && currentType && typeOptions && !typeOptions.includes(currentType));
+    const typeValue = it && isSameCategory ? (hasCustomType ? CUSTOM_TYPE : currentType) : typeChoice;
+    const customTypeValue = hasCustomType ? currentType : customType;
+    const colorOptions =
+      categoryValue === "Aluminum"
+        ? ALUMINUM_COLORS
+        : categoryValue === "Glass"
+          ? GLASS_COLORS
+          : categoryValue === "Accessories"
+            ? ACCESSORY_COLORS
+            : null;
+
+    return [
+      ...(categoryValue === "Others" ? [{ l: "Other product *", n: "name", v: it?.name }] : []),
+      {
+        l: "Category",
+        n: "category",
+        t: "select",
+        o: CATS,
+        v: categoryValue,
+        onChange: (event) => {
+          setFormCategory(event.currentTarget.value);
+          setTypeChoice("");
+          setCustomType("");
+          const unit = event.currentTarget.form.elements.namedItem("unit");
+          const defaultUnit = DEFAULT_UNIT_BY_CATEGORY[event.currentTarget.value];
+          if (unit && defaultUnit) unit.value = defaultUnit;
+        },
+      },
+      ...(typeOptions
+        ? [
+            {
+              l: categoryValue === "Aluminum" ? "Aluminum series" : "Accessory type",
+              n: "type",
+              t: "select",
+              o: [
+                ["", categoryValue === "Aluminum" ? "Select series" : "Select type"],
+                ...typeOptions,
+                [CUSTOM_TYPE, "Not listed - enter custom type"],
+              ],
+              v: typeValue,
+              required: true,
+              onChange: (event) => {
+                setTypeChoice(event.currentTarget.value);
+                if (event.currentTarget.value !== CUSTOM_TYPE) setCustomType("");
+              },
+              fieldKey: `${categoryValue}-type`,
+            },
+          ]
+        : []),
+      ...(typeOptions && typeValue === CUSTOM_TYPE
+        ? [
+            {
+              l: categoryValue === "Aluminum" ? "Custom series / profile *" : "Custom accessory type *",
+              n: "custom_type",
+              v: customTypeValue,
+              maxLength: 120,
+              required: true,
+              fieldKey: `${categoryValue}-custom-type`,
+            },
+          ]
+        : []),
+      ...(colorOptions
+        ? [
+            {
+              l: categoryValue === "Aluminum" ? "Aluminum color" : categoryValue === "Glass" ? "Glass color" : "Color (optional)",
+              n: "color",
+              t: "select",
+              o: [["", categoryValue === "Accessories" ? "Not specified" : "Select color"], ...colorOptions],
+              v: isSameCategory ? itemColor(it) : "",
+              required: categoryValue !== "Accessories",
+              fieldKey: `${categoryValue}-color`,
+            },
+          ]
+        : []),
+      ...(categoryValue === "Glass" || categoryValue === "Accessories"
+        ? [
+            {
+              l: categoryValue === "Glass" ? "Glass thickness (mm)" : "Thickness (mm, optional)",
+              n: "thickness",
+              t: "number",
+              v: isSameCategory ? itemThickness(it) : "",
+              min: "0.1",
+              step: "any",
+              required: categoryValue === "Glass",
+              fieldKey: `${categoryValue}-thickness`,
+            },
+          ]
+        : []),
+      {
+        l: "Unit of measure",
+        n: "unit",
+        t: "select",
+        o: UNITS.map((unit) => [unit, unitLabel(unit)]),
+        v: it?.unit ?? DEFAULT_UNIT_BY_CATEGORY[categoryValue],
+      },
+      ...(it ? [] : [{ l: "Stock quantity", n: "quantity", t: "number", v: "", step: "any" }]),
+      ...(it ? [] : [{ l: "Supplier / Source *", n: "supplier", v: "", required: true }]),
+      { l: "Cost price (₱)", n: "cost_price", t: "number", v: it?.cost_price ?? "", step: "0.01" },
+    ];
+  };
 
   return (
     <>
       <Stats
         items={[
           ["Items shown", list.length],
-          ["Low / out of stock", list.filter((i) => !i.archived && i.quantity <= i.min_stock).length, "w"],
+          ["Low / out of stock", list.filter((i) => !i.archived && i.quantity <= minStockLevel(i)).length, "w"],
           ["Inventory value (cost)", P(sum(active, (i) => i.quantity * i.cost_price))],
-          ["Inventory value (selling)", P(sum(active, (i) => i.quantity * i.selling_price))],
         ]}
       />
 
@@ -141,9 +339,27 @@ export default function Inventory({ db, user, commit, ask }) {
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or item code" />
         </label>
         <label className="fl">
+          Order
+          <select
+            value={orderValue}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setDir(1);
+            }}
+          >
+              <option value="id">Default</option>
+            <option value="stock-low">Out of stock to OK</option>
+            <option value="stock-high">OK to out of stock</option>
+              {orderValue === "column" && (
+                <option value="column" disabled>
+                  Selected column
+                </option>
+              )}
+          </select>
+        </label>
+        <label className="fl">
           Category
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">All</option>
             {CATS.map((x) => (
               <option key={x}>{x}</option>
             ))}
@@ -157,7 +373,15 @@ export default function Inventory({ db, user, commit, ask }) {
             <option value="arch">Include archived</option>
           </select>
         </label>
-        <button className="btn" onClick={() => setModal({ item: null })}>
+        <button
+          className="btn"
+          onClick={() => {
+            setFormCategory(CATS[0]);
+            setTypeChoice("");
+            setCustomType("");
+            setModal({ item: null });
+          }}
+        >
           + Add item
         </button>
         <button className="btn s" onClick={exportList}>
@@ -167,16 +391,15 @@ export default function Inventory({ db, user, commit, ask }) {
 
       <Table
         cols={[
-          { label: "Code", onSort: () => sortBy("code") },
+          { label: "Code", nowrap: true, onSort: () => sortBy("code") },
           { label: "Item", onSort: () => sortBy("name") },
+          { label: detailsLabel },
           { label: "Category", onSort: () => sortBy("category") },
           { label: "Unit" },
           { label: "In stock", n: true, onSort: () => sortBy("quantity") },
-          { label: "Min", n: true },
           { label: "Cost", n: true, onSort: () => sortBy("cost_price") },
-          { label: "Selling", n: true },
           { label: "Value (cost)", n: true },
-          { label: "Status" },
+          { label: "Status", nowrap: true },
           { label: "" },
         ]}
         rows={list.map((i) => ({
@@ -184,25 +407,37 @@ export default function Inventory({ db, user, commit, ask }) {
           cls: i.archived ? "dim" : undefined,
           cells: [
             i.code,
-            i.name,
-            i.category,
-            i.unit,
+            primaryItem(i),
+            itemDetails(i, !category),
+            categoryName(i.category),
+            unitLabel(i.unit),
             <b>{Q(i.quantity)}</b>,
-            Q(i.min_stock),
             P(i.cost_price),
-            P(i.selling_price),
             P(i.quantity * i.cost_price),
             i.archived ? (
               <Badge>Archived</Badge>
             ) : i.quantity <= 0 ? (
               <Badge k="d">Out of stock</Badge>
-            ) : i.quantity <= i.min_stock ? (
+            ) : i.quantity <= minStockLevel(i) ? (
               <Badge k="w">Low stock</Badge>
             ) : (
               <Badge k="ok">OK</Badge>
             ),
             <div className="row">
-              <button className="btn s sm" onClick={() => setModal({ item: i })}>
+              <button
+                className="btn s sm"
+                onClick={() => {
+                  const itemCategory = categoryName(i.category);
+                  const typeOptions =
+                    itemCategory === "Aluminum" ? ALUMINUM_TYPES : itemCategory === "Accessories" ? ACCESSORY_TYPES : null;
+                  const currentType = itemType(i);
+                  const isCustomType = Boolean(typeOptions && currentType && !typeOptions.includes(currentType));
+                  setFormCategory(itemCategory);
+                  setTypeChoice(isCustomType ? CUSTOM_TYPE : currentType);
+                  setCustomType(isCustomType ? currentType : "");
+                  setModal({ item: i });
+                }}
+              >
                 Edit
               </button>
               <button className="btn s sm" onClick={() => toggleArchive(i)}>
@@ -211,14 +446,14 @@ export default function Inventory({ db, user, commit, ask }) {
             </div>,
           ],
         }))}
-        empty='No items found. Click "Add item" to create your first one.'
+        empty="No Items Found."
       />
 
       {modal && (
         <FormDialog
           key={modal.item ? modal.item.id : "new"}
           title={modal.item ? "Edit item" : "Add item"}
-          fields={fieldsFor(modal.item)}
+          fields={fieldsFor(modal.item, formCategory)}
           onSubmit={(o) => saveItem(modal.item, o)}
           onClose={() => setModal(null)}
         />

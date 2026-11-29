@@ -1,17 +1,23 @@
 import { useState } from "react";
 import { Badge, Table } from "../lib/ui.jsx";
-import { BK, Q, R4, bad, nid, now, num, str, withLog } from "../lib/core.js";
+import { BK, CATS, Q, R4, bad, categoryName, nid, now, num, str, unitLabel, withLog } from "../lib/core.js";
+import { itemDetails, primaryItem } from "../lib/inventory-items.js";
 import { toast } from "../lib/toast.jsx";
 
 export default function Transactions({ db, user, commit, ask }) {
-  const [form, setForm] = useState({ type: "in", itemId: "", quantity: "", reason: "", supplier: "", project: "" });
+  const [form, setForm] = useState({
+    type: "in",
+    itemId: "",
+    quantity: "",
+    supplier: "",
+  });
   const [message, setMessage] = useState("");
-  const [filters, setFilters] = useState({ type: "", from: "", to: "", find: "" });
+  const [filters, setFilters] = useState({ type: "", category: "", from: "", to: "", find: "" });
 
   const out = form.type === "out";
   const item = db.items.find((i) => i.id == form.itemId);
   const hint = item
-    ? `Currently in stock: ${Q(item.quantity)} ${item.unit}${out ? ". You cannot take out more than this." : "."}`
+    ? `Currently in stock: ${Q(item.quantity)} ${unitLabel(item.unit)}${out ? ". You cannot take out more than this." : "."}`
     : "";
   const options = db.items
     .filter((i) => !i.archived)
@@ -24,19 +30,18 @@ export default function Transactions({ db, user, commit, ask }) {
       const it = db.items.find((i) => i.id == form.itemId);
       if (!it) bad("Please choose an item.");
       const qty = num(form.quantity, "Quantity", 0.0001);
-      const reason = str(form.reason, "Reason / purpose");
       const supplier = out ? "" : str(form.supplier, "Supplier", 120, 0);
-      const project = str(form.project, "Project reference", 120, 0);
       if (it.archived) bad("This item is archived.");
-      if (out && qty > it.quantity) bad(`Not enough stock. Only ${Q(it.quantity)} ${it.unit} available.`);
-      if (!(await ask(`Record ${out ? "stock OUT" : "stock IN"} of ${Q(qty)} ${it.unit} for ${it.name}?`, "Save")))
+      if (out && qty > it.quantity) bad(`Not enough stock. Only ${Q(it.quantity)} ${unitLabel(it.unit)} available.`);
+      if (!(await ask(`Record ${out ? "stock OUT" : "stock IN"} of ${Q(qty)} ${unitLabel(it.unit)} for ${it.name}?`, "Save")))
         return;
 
       const nextQty = R4(it.quantity + (out ? -qty : qty));
       const entry = {
         id: nid(db.tx), item_id: it.id, type: form.type, quantity: qty, unit: it.unit,
-        unit_cost: it.cost_price, unit_price: it.selling_price, reason, supplier,
-        project_ref: project, user: user.name, at: now(),
+        unit_cost: it.cost_price, unit_price: it.selling_price,
+        reason: out ? "Stock out" : "Stock in", supplier,
+        project_ref: "", user: user.name, at: now(),
       };
       commit(
         withLog(
@@ -47,11 +52,11 @@ export default function Transactions({ db, user, commit, ask }) {
           },
           user,
           out ? "STOCK_OUT" : "STOCK_IN",
-          `${qty} ${it.unit} ${it.code} - ${reason}`,
+          `${qty} ${it.unit} ${it.code}`,
         ),
       );
       toast("Movement recorded.", "ok");
-      setForm((f) => ({ ...f, quantity: "", reason: "", supplier: "", project: "" }));
+      setForm((f) => ({ ...f, quantity: "", supplier: "" }));
     } catch (er) {
       setMessage(er.message);
     }
@@ -62,31 +67,45 @@ export default function Transactions({ db, user, commit, ask }) {
     const it = db.items.find((i) => i.id == t.item_id) || {};
     return (
       (!filters.type || t.type === filters.type) &&
+      (!filters.category || categoryName(it.category) === filters.category) &&
       (!filters.from || t.at.slice(0, 10) >= filters.from) &&
       (!filters.to || t.at.slice(0, 10) <= filters.to) &&
       (!q ||
-        [it.name, it.code, t.reason, t.project_ref, t.user, t.supplier].join(" ").toLowerCase().includes(q))
+        [it.name, it.code, categoryName(it.category), primaryItem(it), itemDetails(it), t.user, t.supplier]
+          .join(" ")
+          .toLowerCase()
+          .includes(q))
     );
   });
+  const hasFilters = Boolean(filters.type || filters.category || filters.from || filters.to || filters.find);
 
   return (
     <>
       <div className="card mb-4">
-        <h2>Record a stock movement</h2>
+        <h2>Record a Stock Movement</h2>
         {message && <div className="msg">{message}</div>}
         <form onSubmit={submit}>
           <div className="fg">
             <label className="fl">
               Movement
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                <option value="in">Stock In (received)</option>
-                <option value="out">Stock Out (used / released)</option>
+              <select
+                value={form.type}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    type: e.target.value,
+                    supplier: e.target.value === "out" ? "" : form.supplier,
+                  })
+                }
+              >
+                <option value="in">Stock In</option>
+                <option value="out">Stock Out</option>
               </select>
             </label>
             <label className="fl">
               Item *
               <select value={form.itemId} onChange={(e) => setForm({ ...form, itemId: e.target.value })}>
-                <option value="">Choose an item…</option>
+                <option value="">Choose an Item…</option>
                 {options.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.code} — {i.name}
@@ -95,7 +114,7 @@ export default function Transactions({ db, user, commit, ask }) {
               </select>
             </label>
             <label className="fl">
-              {`Quantity${item ? " (" + item.unit + ")" : ""} *`}
+              {`Quantity${item ? " (" + unitLabel(item.unit) + ")" : ""} *`}
               <input
                 type="number"
                 min="0"
@@ -105,77 +124,92 @@ export default function Transactions({ db, user, commit, ask }) {
               />
             </label>
             <label className="fl">
-              Reason / purpose *
+              Supplier / Source
               <input
-                maxLength={200}
-                placeholder="e.g. Delivery from supplier, Used for project"
-                value={form.reason}
-                onChange={(e) => setForm({ ...form, reason: e.target.value })}
-              />
-            </label>
-            {!out && (
-              <label className="fl">
-                Supplier / source
-                <input
-                  maxLength={120}
-                  value={form.supplier}
-                  onChange={(e) => setForm({ ...form, supplier: e.target.value })}
-                />
-              </label>
-            )}
-            <label className="fl">
-              Project reference
-              <input
+                disabled={out}
                 maxLength={120}
-                placeholder="Optional"
-                value={form.project}
-                onChange={(e) => setForm({ ...form, project: e.target.value })}
+                value={form.supplier}
+                onChange={(e) => setForm({ ...form, supplier: e.target.value })}
               />
             </label>
           </div>
           <p className="mu">{hint}</p>
-          <button className="btn">Save movement</button>
+          <button className="btn">Save Movement</button>
         </form>
       </div>
 
+      <h2>Stock Movement History</h2>
       <div className="bar">
         <label className="fl">
-          Type
+          Movement Type
           <select value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })}>
-            <option value="">All</option>
-            <option value="in">Stock in</option>
-            <option value="out">Stock out</option>
+            <option value="">All Movements</option>
+            <option value="in">Stock In</option>
+            <option value="out">Stock Out</option>
           </select>
         </label>
         <label className="fl">
-          From
-          <input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+          Category
+          <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
+            <option value="">All Categories</option>
+            {CATS.map((category) => (
+              <option key={category}>{category}</option>
+            ))}
+          </select>
         </label>
         <label className="fl">
-          To
-          <input type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+          From Date
+          <input
+            aria-label="Filter movements from date"
+            type="date"
+            value={filters.from}
+            onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+          />
+        </label>
+        <label className="fl">
+          To Date
+          <input
+            aria-label="Filter movements to date"
+            type="date"
+            value={filters.to}
+            min={filters.from || undefined}
+            onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+          />
         </label>
         <label className="fl g">
-          Find in list
+          Search Movements
           <input
-            placeholder="Item, reason, project, staff"
+            placeholder="Item, Category, Supplier, Or Staff"
             value={filters.find}
             onChange={(e) => setFilters({ ...filters, find: e.target.value })}
           />
         </label>
+        {hasFilters && (
+          <button
+            className="btn s"
+            onClick={() => setFilters({ type: "", category: "", from: "", to: "", find: "" })}
+            type="button"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
+      <p className="mu">
+        Showing {Math.min(rows.length, 1000)} Of {rows.length} Matching Movements
+      </p>
 
       <Table
         cols={[
-          { label: "Date & time" },
-          { label: "Type" },
+          { label: "Date & Time" },
+          { label: "Type", nowrap: true },
+          { label: "Code", nowrap: true },
           { label: "Item" },
+          { label: "Category" },
+          { label: "Details" },
           { label: "Quantity", n: true },
           { label: "Unit" },
-          { label: "Reason" },
           { label: "Supplier" },
-          { label: "Project" },
-          { label: "Staff" },
+          { label: "Recorded By" },
         ]}
         rows={rows.slice(0, 1000).map((t) => {
           const it = db.items.find((i) => i.id == t.item_id) || {};
@@ -183,18 +217,19 @@ export default function Transactions({ db, user, commit, ask }) {
             key: t.id,
             cells: [
               t.at,
-              <Badge k={BK[t.type]}>{t.type === "in" ? "Stock in" : "Stock out"}</Badge>,
-              `${it.code} — ${it.name}`,
+              <Badge k={BK[t.type]}>{t.type === "in" ? "Stock In" : "Stock Out"}</Badge>,
+              it.code,
+              primaryItem(it),
+              categoryName(it.category) || "—",
+              itemDetails(it),
               <b>{Q(t.quantity)}</b>,
-              t.unit,
-              t.reason,
+              unitLabel(t.unit),
               t.supplier,
-              t.project_ref,
               t.user,
             ],
           };
         })}
-        empty="No stock movements match. Record one above."
+        empty="No Stock Movements Match."
       />
     </>
   );

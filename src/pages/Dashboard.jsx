@@ -1,5 +1,5 @@
 import { Badge, Stats } from "../lib/ui.jsx";
-import { BK, P, Q, can, sum, today } from "../lib/core.js";
+import { BK, P, Q, can, minStockLevel, sum, today, unitLabel } from "../lib/core.js";
 
 export default function Dashboard({ db, user }) {
   const L = (perm) => can(user, perm);
@@ -7,8 +7,8 @@ export default function Dashboard({ db, user }) {
 
   const active = db.items.filter((i) => !i.archived);
   const low = active
-    .filter((i) => i.quantity <= i.min_stock)
-    .sort((a, b) => a.quantity - a.min_stock - (b.quantity - b.min_stock));
+    .filter((i) => i.quantity <= minStockLevel(i))
+    .sort((a, b) => a.quantity - minStockLevel(a) - (b.quantity - minStockLevel(b)));
   const unpaid = db.runs.filter(
     (r) => sum(db.pays.filter((p) => p.run_id === r.id), (p) => p.amount) < r.net_pay,
   ).length;
@@ -24,7 +24,7 @@ export default function Dashboard({ db, user }) {
       .forEach((i) =>
         notes.push([
           "w",
-          `${i.name} (${i.code}) is ${i.quantity <= 0 ? "out of stock" : "low: " + Q(i.quantity) + " " + i.unit}.`,
+          `${i.name} (${i.code}) is ${i.quantity <= 0 ? "out of stock" : "low: " + Q(i.quantity) + " " + unitLabel(i.unit)}.`,
         ]),
       );
   }
@@ -85,7 +85,7 @@ export default function Dashboard({ db, user }) {
                     {i.name} <span className="mu">{i.code}</span>
                   </span>
                   <Badge k={i.quantity <= 0 ? "d" : "w"}>
-                    {`${Q(i.quantity)} / min ${Q(i.min_stock)} ${i.unit}`}
+                    {`${Q(i.quantity)} / min ${Q(minStockLevel(i))} ${unitLabel(i.unit)}`}
                   </Badge>
                 </li>
               )),
@@ -110,7 +110,7 @@ export default function Dashboard({ db, user }) {
                     </span>
                   </span>
                   <b>
-                    {Q(t.quantity)} {t.unit}
+                    {Q(t.quantity)} {unitLabel(t.unit)}
                   </b>
                 </li>
               )),

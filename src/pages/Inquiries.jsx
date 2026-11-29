@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { Sidebar } from "../lib/shell.jsx";
+import { can, canAccessSystem, loadDB } from "../lib/core.js";
 const STORAGE_KEY = "gai-prototype-v1";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
 
@@ -37,11 +38,15 @@ export default function Inquiries() {
         return;
       }
 
-      const session = parsed.session;
+      const currentDatabase = loadDB();
+      const session = currentDatabase.session;
       const activeUser =
         session && session.exp > Date.now()
-          ? parsed.users.find(
-              (candidate) => candidate.id === session.uid && candidate.active,
+          ? currentDatabase.users.find(
+              (candidate) =>
+                candidate.id === session.uid &&
+                candidate.active &&
+                canAccessSystem(candidate),
             )
           : null;
 
@@ -50,7 +55,7 @@ export default function Inquiries() {
         return;
       }
 
-      setDatabase(parsed);
+      setDatabase(currentDatabase);
       setUser(activeUser);
     } catch (error) {
       setInitialError(`Could not load the saved database: ${error.message}`);
@@ -167,7 +172,7 @@ export default function Inquiries() {
 
   if (initialError) {
     return (
-      <main className="mx-auto mt-10 max-w-xl rounded-xl bg-white p-6 shadow">
+      <main className="gai mx-auto mt-10 max-w-xl rounded-xl bg-white p-6 shadow">
         <h1 className="text-xl font-semibold">Customer Inquiries</h1>
         <p className="mt-3 text-red-700">{initialError}</p>
         <a
@@ -183,17 +188,15 @@ export default function Inquiries() {
   if (!database || !user) {
     return (
       <div
+        className="gai"
         aria-label="Loading customer inquiries"
-        className="grid min-h-screen place-items-center text-slate-500"
       >
         Loading…
       </div>
     );
   }
 
-  const isOwner = user.role === "owner";
-  const hasAccess =
-    isOwner || (Array.isArray(user.perms) && user.perms.includes("inquiries"));
+  const hasAccess = can(user, "inquiries");
   const isDark = database.theme === "dark";
   const surface = isDark
     ? "border-slate-700 bg-slate-800 text-slate-100"
@@ -201,7 +204,7 @@ export default function Inquiries() {
 
   if (!hasAccess) {
     return (
-      <main className="mx-auto mt-10 max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow">
+      <main className="gai mx-auto mt-10 max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow">
         <h1 className="text-xl font-semibold">Access denied</h1>
         <p className="mt-2 text-slate-600">
           Your account does not have permission to view customer inquiries.
@@ -218,7 +221,7 @@ export default function Inquiries() {
 
   return (
     <div
-      className={`min-h-screen ${
+      className={`gai min-h-screen ${
         isDark ? "bg-slate-900 text-slate-100" : "bg-slate-100 text-slate-900"
       } md:grid ${
         sidebarCollapsed

@@ -10,6 +10,7 @@ import Inquiries from "./pages/Inquiries.jsx";
 import Reports from "./pages/Reports.jsx";
 import Staff from "./pages/Staff.jsx";
 import Payroll from "./pages/Payroll.jsx";
+import ActivityLog from "./pages/ActivityLog.jsx";
 
 const pages = {
   "/": LoginPage,
@@ -20,6 +21,7 @@ const pages = {
   "/reports": createModulePage("rep", Reports),
   "/staff": createModulePage("staff", Staff),
   "/payroll": createModulePage("pay", Payroll),
+  "/activity-log": createModulePage("activity", ActivityLog),
   "/inquiries": Inquiries,
 };
 

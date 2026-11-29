@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Badge, Stats, Table } from "../lib/ui.jsx";
-import { BK, CATS, CO, P, Q, exportCsv, sum } from "../lib/core.js";
+import { BK, CATS, CO, P, Q, categoryName, exportCsv, minStockLevel, sum, unitLabel } from "../lib/core.js";
 
 export default function Reports({ db }) {
   const [draft, setDraft] = useState({ rc: "", rt: "", rf: "", rto: "" });
@@ -13,12 +13,12 @@ export default function Reports({ db }) {
 
   const T = db.tx.filter((t) => {
     const i = itemOf(t.item_id);
-    return (!f.rc || i.category === f.rc) && (!f.rt || t.type === f.rt) && (!f.rf || day(t) >= f.rf) && (!f.rto || day(t) <= f.rto);
+    return (!f.rc || categoryName(i.category) === f.rc) && (!f.rt || t.type === f.rt) && (!f.rf || day(t) >= f.rf) && (!f.rto || day(t) <= f.rto);
   });
-  const items = db.items.filter((i) => !i.archived && (!f.rc || i.category === f.rc));
-  const low = items.filter((i) => i.quantity <= i.min_stock).sort((x, y) => x.quantity - y.quantity);
-  const V = CATS.filter((k) => items.some((i) => i.category === k)).map((k) => {
-    const l = items.filter((i) => i.category === k);
+  const items = db.items.filter((i) => !i.archived && (!f.rc || categoryName(i.category) === f.rc));
+  const low = items.filter((i) => i.quantity <= minStockLevel(i)).sort((x, y) => x.quantity - y.quantity);
+  const V = CATS.filter((k) => items.some((i) => categoryName(i.category) === k)).map((k) => {
+    const l = items.filter((i) => categoryName(i.category) === k);
     return [k, l.length, sum(l, (i) => i.quantity), sum(l, (i) => i.quantity * i.cost_price), sum(l, (i) => i.quantity * i.selling_price)];
   });
   const tin = T.filter((t) => t.type === "in");
@@ -66,7 +66,7 @@ export default function Reports({ db }) {
               ["Date", "Type", "Code", "Item", "Category", "Quantity", "Unit", "Unit cost", "Unit selling price", "Reason", "Supplier", "Project", "Staff"],
               ...T.map((t) => {
                 const i = itemOf(t.item_id);
-                return [t.at, t.type, i.code, i.name, i.category, t.quantity, t.unit, t.unit_cost, t.unit_price, t.reason, t.supplier, t.project_ref, t.user];
+                return [t.at, t.type, i.code, i.name, categoryName(i.category), t.quantity, t.unit, t.unit_cost, t.unit_price, t.reason, t.supplier, t.project_ref, t.user];
               }),
             ])
           }
@@ -150,9 +150,9 @@ export default function Reports({ db }) {
             cells: [
               i.code,
               i.name,
-              i.category,
-              <Badge k={i.quantity <= 0 ? "d" : "w"}>{`${Q(i.quantity)} ${i.unit}`}</Badge>,
-              Q(i.min_stock),
+              categoryName(i.category),
+              <Badge k={i.quantity <= 0 ? "d" : "w"}>{`${Q(i.quantity)} ${unitLabel(i.unit)}`}</Badge>,
+              Q(minStockLevel(i)),
             ],
           }))}
           empty="Nothing is low on stock."
@@ -176,7 +176,7 @@ export default function Reports({ db }) {
               i.code,
               i.name,
               Q(t.quantity),
-              t.unit,
+              unitLabel(t.unit),
               P(t.quantity * (t.type === "in" ? t.unit_cost : t.unit_price)),
               t.reason,
               t.project_ref,

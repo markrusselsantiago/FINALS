@@ -26,16 +26,18 @@ export function Stats({ items }) {
   );
 }
 
-export function Table({ cols, rows, empty = "Nothing to show." }) {
+export function Table({ cols, rows, empty = "Nothing to show.", className }) {
   return (
     <div className="tw">
-      <table>
+      <table className={className}>
         <thead>
           <tr>
             {cols.map((c, i) => (
               <th
                 key={i}
-                className={[c.n ? "n" : "", c.onSort ? "so" : ""].filter(Boolean).join(" ") || undefined}
+                className={[c.n ? "n" : "", c.onSort ? "so" : "", c.nowrap ? "nw" : ""]
+                  .filter(Boolean)
+                  .join(" ") || undefined}
                 onClick={c.onSort}
               >
                 {c.label}
@@ -48,7 +50,12 @@ export function Table({ cols, rows, empty = "Nothing to show." }) {
             rows.map((r, i) => (
               <tr key={r.key ?? i} className={r.cls || undefined}>
                 {r.cells.map((cell, j) => (
-                  <td key={j} className={cols[j]?.n ? "n" : undefined}>
+                  <td
+                    key={j}
+                    className={[cols[j]?.n ? "n" : "", cols[j]?.nowrap ? "nw" : ""]
+                      .filter(Boolean)
+                      .join(" ") || undefined}
+                  >
                     {cell}
                   </td>
                 ))}
@@ -68,12 +75,12 @@ export function Table({ cols, rows, empty = "Nothing to show." }) {
 }
 
 function Field({ f }) {
-  const { l, n, t = "text", v, o = [], ...rest } = f;
+  const { l, n, t = "text", v, o = [], fieldKey, ...rest } = f;
   if (t === "select")
     return (
       <label className="fl">
         {l}
-        <select name={n} defaultValue={v} {...rest}>
+        <select key={fieldKey} name={n} defaultValue={v} {...rest}>
           {o.map((c) => {
             const [k, lb] = Array.isArray(c) ? c : [c, c];
             return (
@@ -150,7 +157,7 @@ export function FormDialog({ title, info = null, fields, okLabel = "Save", onSub
       <form onSubmit={handleSubmit}>
         <div className="fg">
           {fields.map((f) => (
-            <Field key={f.n} f={f} />
+            <Field key={f.fieldKey ?? f.n} f={f} />
           ))}
         </div>
         <div className="act">

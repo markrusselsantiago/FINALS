@@ -1,6 +1,23 @@
 @tailwind base;
 @tailwind components;
 
+@layer base {
+  body {
+    min-width: 320px;
+    background: var(--bg);
+    color: var(--tx);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  h1, h2, h3, label, button, th, select, summary, .navlink {
+    text-transform: capitalize;
+  }
+  input, textarea { text-transform: none; }
+  input::placeholder, textarea::placeholder { text-transform: capitalize; }
+}
+
 /*
  * Semantic classes used by the app pages. These are the same rules the old
  * runtime enhancer applied (enhanceTailwind in app.js), written out statically.
@@ -8,29 +25,44 @@
  */
 @layer components {
   .gai.sidebar-scope { display: contents; }
-  .gai h1 { margin: 0.5rem 0; font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
-  .gai h2 { margin: 0.5rem 0; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
-  .gai h3 { margin: 0.5rem 0; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
-  .gai p { margin: 1rem 0; }
+  .gai {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--tx);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .gai h1 { margin: 0.5rem 0; font-size: 1.375rem; font-weight: 650; line-height: 1.3; }
+  .gai h2 { margin: 0.5rem 0; font-size: 1.125rem; font-weight: 650; line-height: 1.35; }
+  .gai h3 { margin: 0.5rem 0; font-size: 1rem; font-weight: 600; line-height: 1.4; }
+  .gai :where(p) { margin: 1rem 0; }
   .gai .top h1 { margin: 0; font-size: 1.25rem; }
 
   /* layout */
-  .gai .app { display: grid; min-height: 100vh; grid-template-columns: 240px minmax(0, 1fr); }
+  .gai .app { display: grid; min-height: 100vh; grid-template-columns: 256px minmax(0, 1fr); }
   .gai .main { min-width: 0; }
   .gai .side {
     position: sticky; top: 0; display: flex; flex-direction: column; gap: 1rem;
-    height: 100vh; overflow: auto; background: #10283d; padding: 1rem; color: #fff;
+    height: 100vh; overflow: auto; background: #10283d; padding: 1.125rem 0.875rem; color: #fff;
+    transition: transform 180ms ease;
   }
-  .gai .brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: inherit; text-decoration: none; }
-  .gai .nl { margin: 0.75rem 0.75rem 0.25rem; font-size: 11px; text-transform: uppercase; opacity: 0.6; }
-  .gai .side nav a { display: flex; align-items: center; gap: 0.75rem; margin: 0; border-radius: 0.5rem; padding: 0.5rem 0.75rem; color: #cfe3f5; text-decoration: none; }
-  .gai .side nav a[aria-current] { background: rgba(255, 255, 255, 0.15); color: #fff; }
+  .gai .side .brand { min-width: 0; gap: 0.75rem; padding: 0.25rem 0.375rem; }
+  .gai .brand-copy { display: grid; min-width: 0; gap: 0.125rem; }
+  .gai .brand-label { overflow: hidden; font-size: 0.875rem; line-height: 1.25; text-overflow: ellipsis; }
+  .gai .brand-caption { color: #9fb6c9; font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.025em; }
+  .gai .nl { margin: 0.75rem 0.625rem 0.375rem; color: #9fb6c9; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .gai .side nav a { display: flex; align-items: center; gap: 0.75rem; min-height: 42px; margin: 0.125rem 0; border: 1px solid transparent; border-radius: 0.625rem; padding: 0.5rem 0.625rem; color: #cfe3f5; font-size: 0.875rem; font-weight: 500; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
+  .gai .side nav a[aria-current] { border-color: rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .gai .side nav a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
   .gai .side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .gai .who { margin-top: auto; display: grid; gap: 0.25rem; font-size: 0.875rem; }
-  .gai .top { display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--bd); background: var(--sf); padding: 0.75rem 1.25rem; }
-  .gai .content { padding: 1.25rem; }
+  .gai .top { position: sticky; top: 0; z-index: 10; display: flex; min-height: 68px; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--bd); background: var(--sf); padding: 0.75rem 1.75rem; box-shadow: 0 2px 8px rgb(16 40 61 / 0.035); }
+  .gai .content { padding: 1.5rem; }
   .gai .sp { flex: 1 1 0%; }
+  .gai .sidebar-backdrop { display: none; }
   .gai .lw { display: grid; min-height: 100vh; place-items: center; }
+  .gai .po { display: none; }
 
   @media (max-width: 767px) {
     .gai .app { grid-template-columns: 1fr; }
@@ -39,6 +71,10 @@
       transform: translateX(-100%);
     }
     .gai .side.open { transform: none; }
+    .gai .sidebar-backdrop {
+      position: fixed; inset: 0; z-index: 15; display: block; width: 100%; height: 100%;
+      border: 0; background: rgb(10 23 35 / 0.48); cursor: pointer;
+    }
   }
 
   @media print {
@@ -48,25 +84,135 @@
   }
 
   /* cards and stats */
-  .gai .cards { margin-bottom: 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; }
-  .gai .sc { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 0.75rem; }
-  .gai .sc span { display: block; font-size: 0.75rem; color: var(--mu); }
+  .gai .cards { margin-bottom: 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.875rem; }
+  .gai .sc { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 1rem; }
+  .gai .sc span { display: block; font-size: 0.8125rem; color: var(--mu); text-transform: capitalize; }
+  .gai .sc b { display: block; margin-top: 0.25rem; font-size: 1.375rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
   .gai .sc.w b { color: #b45309 !important; }
   .gai .sc.i b { color: var(--pr) !important; }
+  .gai .attendance-panel .sc.i b { color: #000 !important; }
+  .gai .attendance-panel { margin-bottom: 1rem; }
+  .gai .attendance-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .gai .attendance-heading h2 { margin-top: 0; }
+  .gai .attendance-heading p { margin: 0.5rem 0 1rem; }
+  .gai .attendance-date { width: min(100%, 14rem); }
+  .gai table.attendance-table { min-width: 600px; }
+  .gai table.attendance-table th:nth-child(1) { width: 35%; }
+  .gai table.attendance-table th:nth-child(2) { width: 20%; }
+  .gai table.attendance-table th:nth-child(3) { width: 20%; }
+  .gai table.attendance-table th:nth-child(4) { width: 25%; }
+  .gai table.attendance-table th,
+  .gai table.attendance-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+  .gai table.attendance-table td:last-child select { min-width: 10rem; }
+  .gai .attendance-employee-id { display: block; margin-top: 0.125rem; font-size: 0.75rem; }
+  .gai .attendance-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.75rem; }
+  .gai table.payroll-table { width: 100%; min-width: 0; table-layout: fixed; }
+  .gai table.payroll-table th:nth-child(1) { width: 12%; }
+  .gai table.payroll-table th:nth-child(2) { width: 14%; }
+  .gai table.payroll-table th:nth-child(3) { width: 6%; }
+  .gai table.payroll-table th:nth-child(4) { width: 10%; }
+  .gai table.payroll-table th:nth-child(5) { width: 6%; }
+  .gai table.payroll-table th:nth-child(6) { width: 8%; }
+  .gai table.payroll-table th:nth-child(7) { width: 10%; }
+  .gai table.payroll-table th:nth-child(8) { width: 8%; }
+  .gai table.payroll-table th:nth-child(9) { width: 9%; }
+  .gai table.payroll-table th:nth-child(10) { width: 17%; }
+  .gai table.payroll-table th,
+  .gai table.payroll-table td { padding: 0.625rem 0.65rem; vertical-align: middle; }
+  .gai table.payroll-table th,
+  .gai table.payroll-table td { overflow-wrap: anywhere; }
+  .gai .payroll-actions { align-items: stretch; flex-direction: column; gap: 0.3rem; }
+  .gai .payroll-actions .btn { padding: 0.25rem 0.4rem; font-size: 0.75rem; }
+  .gai .attendance-employee-link {
+    display: flex; width: 100%; flex-direction: column; align-items: flex-start;
+    border: 0; background: transparent; padding: 0; color: #000; font: inherit;
+    font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .gai .attendance-employee-link,
+  .gai .attendance-employee-link .mu,
+  .gai table.payroll-table .attendance-employee-link { color: #000 !important; }
+  .gai .attendance-employee-link:hover { text-decoration: underline; }
+  .gai .attendance-employee-link:focus-visible { outline: 2px solid var(--pr); outline-offset: 2px; }
+  .gai dialog.attendance-history-dialog { width: min(720px, 94vw); }
+  .gai .attendance-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .gai .attendance-history-heading h2 { margin-top: 0; }
+  .gai .attendance-history-heading p { margin: 0.25rem 0 1rem; }
+  .gai table.attendance-history-table { min-width: 0; }
+  .gai table.attendance-history-table th,
+  .gai table.attendance-history-table td { vertical-align: middle; }
+  .gai .btn:disabled { cursor: not-allowed; opacity: 0.55; }
   .gai .cols { margin-bottom: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   @media (max-width: 900px) { .gai .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) {
+    .gai .account-heading { flex-direction: column; }
+    .gai .account-tools { justify-content: flex-start; }
+  }
+  @media (max-width: 640px) {
+    .gai .attendance-heading { flex-direction: column; }
+    .gai .attendance-date { width: 100%; }
+    .gai .attendance-actions { align-items: stretch; flex-direction: column; }
+  }
+  @media (max-width: 767px) {
+    .gai table.payroll-table th:nth-child(3),
+    .gai table.payroll-table td:nth-child(3),
+    .gai table.payroll-table th:nth-child(4),
+    .gai table.payroll-table td:nth-child(4),
+    .gai table.payroll-table th:nth-child(5),
+    .gai table.payroll-table td:nth-child(5),
+    .gai table.payroll-table th:nth-child(6),
+    .gai table.payroll-table td:nth-child(6),
+    .gai table.payroll-table th:nth-child(9),
+    .gai table.payroll-table td:nth-child(9) { display: none; }
+    .gai table.payroll-table th:nth-child(1) { width: 20%; }
+    .gai table.payroll-table th:nth-child(2) { width: 25%; }
+    .gai table.payroll-table th:nth-child(7) { width: 20%; }
+    .gai table.payroll-table th:nth-child(8) { width: 15%; }
+    .gai table.payroll-table th:nth-child(10) { width: 20%; }
+    .gai table.payroll-table th,
+    .gai table.payroll-table td { padding: 0.45rem 0.3rem; font-size: 0.75rem; }
+    .gai .payroll-actions .btn { padding: 0.2rem 0.25rem; font-size: 0.7rem; }
+  }
   .gai .quick { margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .gai .card { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 1rem; box-shadow: var(--sh); }
-  .gai .tw { margin-bottom: 1rem; overflow: auto; border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); }
-  .gai .bar { margin-bottom: 1rem; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
-  .gai .fl { display: grid; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; }
+  .gai .card { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 1.25rem; box-shadow: var(--sh); }
+  .gai .card > h2:first-child { margin-top: 0; }
+  .gai .tw { margin-bottom: 1.25rem; overflow: auto; border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); box-shadow: var(--sh); }
+  .gai .bar { margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.875rem; }
+  .gai .account-section { margin-bottom: 1.5rem; border: 1px solid var(--bd); border-radius: 1rem; background: var(--sf); padding: 1.25rem; box-shadow: var(--sh); }
+  .gai .account-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .gai .account-heading p { max-width: 48rem; margin: 0.5rem 0 1rem; }
+  .gai .account-tools { justify-content: flex-end; flex: 0 0 auto; margin: 0 0 1rem; }
+  .gai .account-list-heading { display: flex; align-items: center; justify-content: space-between; margin: 1.25rem 0 0.5rem; }
+  .gai .account-list-heading h3 { margin: 0 0 0.25rem; }
+  .gai .account-permissions { display: flex; flex-wrap: wrap; gap: 0.3rem; min-width: 11rem; }
+  .gai .account-section .tw { margin-bottom: 0; }
+  .gai .account-section th { white-space: nowrap; }
+  .gai table.account-table { min-width: 790px; }
+  .gai table.account-table th:nth-child(1) { width: 17%; }
+  .gai table.account-table th:nth-child(2) { width: 21%; }
+  .gai table.account-table th:nth-child(3) { width: 11%; }
+  .gai table.account-table th:nth-child(4) { width: 29%; }
+  .gai table.account-table th:nth-child(5) { width: 11%; }
+  .gai table.account-table th:nth-child(6) { width: 11%; }
+  .gai table.account-table td { vertical-align: middle; }
+  .gai table.employee-table { min-width: 720px; }
+  .gai table.employee-table th:nth-child(1) { width: 9%; }
+  .gai table.employee-table th:nth-child(2) { width: 21%; }
+  .gai table.employee-table th:nth-child(3) { width: 17%; }
+  .gai table.employee-table th:nth-child(4) { width: 13%; }
+  .gai table.employee-table th:nth-child(5) { width: 12%; }
+  .gai table.employee-table th:nth-child(6) { width: 15%; }
+  .gai table.employee-table th:nth-child(7) { width: 13%; }
+  .gai table.employee-table th,
+  .gai table.employee-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+  .gai table.employee-table td:nth-child(3) { overflow-wrap: anywhere; }
+  .gai .fl { display: grid; gap: 0.375rem; font-size: 0.8125rem; font-weight: 600; }
   .gai .fl.g { min-width: 10rem; flex: 1 1 0%; }
   .gai .fg { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
   .gai .ck { display: block; }
   .gai .act { margin-top: 1rem; display: flex; justify-content: flex-end; gap: 0.5rem; }
   .gai .row { display: flex; gap: 0.25rem; }
   .gai .mu { color: var(--mu); }
-  .gai .empty { padding: 1.25rem; text-align: center; color: var(--mu); }
+  .gai .empty { padding: 1.25rem; text-align: center; color: var(--mu); text-transform: capitalize; }
   .gai .li { margin: 0; list-style: none; padding: 0; }
   .gai .li > li { display: flex; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--bd); padding: 0.5rem 0; }
   .gai .hide { display: none; }
@@ -74,7 +220,7 @@
   .gai .msg.ok { background: #dcfce7; color: #166534; }
 
   /* badges and notes */
-  .gai .bg { display: inline-block; border-radius: 9999px; background: var(--bd); padding: 0 0.5rem; font-size: 0.75rem; }
+  .gai .bg { display: inline-block; border-radius: 9999px; background: var(--bd); padding: 0 0.5rem; font-size: 0.75rem; text-transform: capitalize; }
   .gai .bg.ok { background: #dcfce7 !important; color: #166534 !important; }
   .gai .bg.w { background: #fef3c7 !important; color: #92400e !important; }
   .gai .bg.d { background: #fee2e2 !important; color: #991b1b !important; }
@@ -84,8 +230,11 @@
 
   /* tables */
   .gai table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  .gai th, .gai td { border-bottom: 1px solid var(--bd); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+  .gai th, .gai td { border-bottom: 1px solid var(--bd); padding: 0.75rem; text-align: left; vertical-align: middle; }
+  .gai th { background: var(--bg); color: var(--mu); font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; }
+  .gai tbody tr:last-child td { border-bottom: 0; }
   .gai th.n, .gai td.n { text-align: right !important; }
+  .gai .nw { white-space: nowrap; }
   .gai th.so { cursor: pointer; }
   .gai tr.dim { opacity: 0.55; }
   .gai .slip td { padding: 0.25rem 0.5rem !important; }
@@ -98,28 +247,29 @@
   /* buttons */
   .gai .btn {
     display: inline-flex; align-items: center; justify-content: center; border-radius: 0.5rem;
-    border: 1px solid var(--pr); padding: 0.5rem 1rem; font-family: inherit; font-size: 15px;
-    text-decoration: none; background: var(--pr); color: #fff; cursor: pointer;
+    min-height: 40px; border: 1px solid var(--pr); padding: 0.5rem 1rem; font-family: inherit; font-size: 14px; font-weight: 600;
+    text-decoration: none; text-transform: capitalize; background: var(--pr); color: #fff; cursor: pointer;
     transition-property: color, background-color, border-color, opacity, box-shadow, transform, filter;
     transition-duration: 150ms;
   }
   .gai .btn:hover { filter: brightness(0.95); }
-  .gai .btn:focus { outline: none; box-shadow: 0 0 0 2px var(--pr); }
+  .gai .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 28%, transparent); }
   .gai .btn.s { background: transparent !important; color: var(--tx) !important; border-color: var(--bd) !important; }
   .gai .btn.d { background: #dc2626 !important; color: #fff !important; border-color: #dc2626 !important; }
-  .gai .btn.sm { padding: 0.25rem 0.625rem !important; font-size: 0.875rem !important; }
+  .gai .btn.sm { min-height: 32px; padding: 0.25rem 0.625rem !important; font-size: 0.8125rem !important; }
   .gai .top .menu-btn, .gai .side-head .sidebar-toggle-btn { display: none; padding: 0.375rem; }
   .gai .side .sidebar-toggle-btn { border-color: rgba(255, 255, 255, 0.25) !important; color: #fff !important; }
 
   @media (min-width: 768px) {
     .gai .app { transition: grid-template-columns 150ms ease; }
     .gai .app.sidebar-collapsed { grid-template-columns: 72px minmax(0, 1fr); }
-    .gai .side.collapsed .brand { display: none; }
     .gai .side.collapsed .nl,
+    .gai .side.collapsed .brand-copy,
     .gai .side.collapsed .nav-label,
     .gai .side.collapsed .who-name, .gai .side.collapsed .who-role,
     .gai .side.collapsed .logout-label { display: none; }
     .gai .side.collapsed .side-head { flex-direction: column; }
+    .gai .side.collapsed .brand { justify-content: center; padding: 0.25rem 0; }
     .gai .side.collapsed nav a { justify-content: center; padding: 0.5rem 0.25rem; }
     .gai .side.collapsed .who { justify-items: center; }
     .gai .side.collapsed .logout-btn { justify-content: center; padding: 0.25rem !important; }
@@ -134,9 +284,11 @@
   /* forms */
   .gai input, .gai select, .gai textarea {
     width: 100%; border-radius: 0.5rem; border: 1px solid var(--bd); background: var(--sf);
-    padding: 0.5rem 0.625rem; font: inherit; color: var(--tx);
+    min-height: 40px; padding: 0.5rem 0.625rem; font: inherit; color: var(--tx);
   }
-  .gai input[type="checkbox"] { width: auto; accent-color: var(--pr); }
+  .gai input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--pr); }
+  .gai input:focus, .gai select:focus, .gai textarea:focus { border-color: var(--pr); outline: 2px solid color-mix(in srgb, var(--pr) 22%, transparent); outline-offset: 1px; }
+  .gai input:disabled, .gai select:disabled, .gai textarea:disabled { cursor: not-allowed; opacity: 0.65; }
   .gai textarea { min-height: 70px; }
   .gai fieldset { grid-column: 1 / -1; margin: 0; border-radius: 0.5rem; border: 1px solid var(--bd); padding: 0.5rem; }
 
@@ -146,6 +298,14 @@
     padding: 1.25rem; color: var(--tx); box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
   }
   .gai dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+
+  @media (max-width: 767px) {
+    .gai .top { min-height: 56px; padding: 0.625rem 1rem; }
+    .gai .content { padding: 1rem; }
+    .gai .card, .gai .account-section { padding: 1rem; }
+    .gai .sc { padding: 0.875rem; }
+    .gai .top h1 { font-size: 1.125rem; }
+  }
 
   /* toasts (rendered outside .gai, like the original #toasts container) */
   .toasts { position: fixed; bottom: 1rem; right: 1rem; z-index: 50; display: grid; gap: 0.5rem; }

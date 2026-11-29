@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   ChartColumn,
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -15,18 +16,19 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { CO, SESSION_MS, applyTheme, can, hash, loadDB, saveDB, sessionUser, withLog } from "./core.js";
+import { CO, SESSION_MS, applyTheme, can, canAccessSystem, hash, loadDB, saveDB, sessionUser, withLog } from "./core.js";
 import { Logo, useConfirm } from "./ui.jsx";
 import { toast } from "./toast.jsx";
 
 export const PAGES = {
   dash: { perm: "any", label: "Dashboard", href: "#/dashboard" },
   inv: { perm: "inventory", label: "Inventory", href: "#/inventory" },
-  tx: { perm: "transactions", label: "Stock In / Out", href: "#/transactions" },
+  tx: { perm: "transactions", label: "Stock Movements", href: "#/transactions" },
   inq: { perm: "inquiries", label: "Customer Inquiries", href: "#/inquiries" },
   rep: { perm: "reports", label: "Reports & Analytics", href: "#/reports" },
-  staff: { perm: "owner", label: "Staff & Employees", href: "#/staff" },
+  staff: { perm: "owner", label: "Employees", href: "#/staff" },
   pay: { perm: "owner", label: "Payroll", href: "#/payroll" },
+  activity: { perm: "owner", label: "Activity Logs", href: "#/activity-log" },
 };
 
 const pageIcons = {
@@ -37,6 +39,7 @@ const pageIcons = {
   "#/reports": ChartColumn,
   "#/staff": UsersRound,
   "#/payroll": Wallet,
+  "#/activity-log": ClipboardList,
 };
 
 function LoginForm() {
@@ -52,7 +55,7 @@ function LoginForm() {
     if (recent.length >= 8) return setMessage("Too many failed attempts. Please wait 15 minutes.");
 
     const db = loadDB();
-    const user = db.users.find((x) => x.email === email && x.active);
+    const user = db.users.find((x) => x.email === email && x.active && canAccessSystem(x));
     if (!user || !user.pw || user.pw !== hash(form.password.value)) {
       recent.push(Date.now());
       return setMessage("Incorrect email or password.");
@@ -70,7 +73,6 @@ function LoginForm() {
           <Logo />
           <span>Sign in</span>
         </div>
-        <p className="mu text-center">Sign in to access the inventory system.</p>
         {message && <div className="msg">{message}</div>}
         <form onSubmit={submit}>
           <div className="fg !grid-cols-1">
@@ -87,16 +89,6 @@ function LoginForm() {
             <button className="btn w-full">Sign in</button>
           </p>
         </form>
-        <details className="mu">
-          <summary>Demo accounts (prototype)</summary>
-          <p>
-            owner@demo.com / owner123
-            <br />
-            secretary@demo.com / secret123
-            <br />
-            staff@demo.com / staff1234 <i>(stock in/out only)</i>
-          </p>
-        </details>
       </div>
     </div>
   );
@@ -115,7 +107,7 @@ export function LoginPage() {
   );
 }
 
-export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed, onLogout }) {
+export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed, onLogout, onNavigate }) {
   const link = (k) => {
     const page = PAGES[k];
     if (!page || !can(user, page.perm)) return null;
@@ -129,6 +121,7 @@ export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed,
         title={collapsed ? page.label : undefined}
         aria-label={page.label}
         aria-current={k === pageKey ? "page" : undefined}
+        onClick={onNavigate}
       >
         <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
         <span className="nav-label">{page.label}</span>
@@ -141,8 +134,11 @@ export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed,
       <aside className={`side${menuOpen ? " open" : ""}${collapsed ? " collapsed" : ""}`} id="side">
         <div className="side-head">
           <a className="brand" href="#/dashboard">
-            <Logo />
-            <span className="brand-label">{CO.name}</span>
+            <Logo size={36} />
+            <span className="brand-copy">
+              <span className="brand-label">{CO.name}</span>
+              <span className="brand-caption">Business Management</span>
+            </span>
           </a>
           <button
             className="btn s sm sidebar-toggle-btn"
@@ -157,15 +153,16 @@ export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed,
             )}
           </button>
         </div>
-        <nav>
+        <nav aria-label="Main navigation">
+          <div className="nl">Main Menu</div>
           {link("dash")}
-          <div className="nl">Operations</div>
           {["inv", "tx", "inq", "rep"].map(link)}
-          {user.role === "owner" && (
+          {can(user, "owner") && (
             <>
-              <div className="nl">Owner only</div>
+              <div className="nl">Management</div>
               {link("staff")}
               {link("pay")}
+              {link("activity")}
             </>
           )}
         </nav>
@@ -237,6 +234,7 @@ export function createModulePage(pageKey, Content) {
             collapsed={sidebarCollapsed}
             menuOpen={menuOpen}
             onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            onNavigate={() => setMenuOpen(false)}
             onLogout={logout}
           />
           <div className="main">
@@ -245,6 +243,8 @@ export function createModulePage(pageKey, Content) {
                 className="btn s sm menu-btn"
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                aria-controls="side"
               >
                 {menuOpen ? (
                   <X aria-hidden="true" size={18} strokeWidth={1.8} />
@@ -266,6 +266,14 @@ export function createModulePage(pageKey, Content) {
                 )}
               </button>
             </header>
+            {menuOpen && (
+              <button
+                className="sidebar-backdrop"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close navigation"
+                tabIndex={-1}
+              />
+            )}
             <div className="content">
               <Content db={db} user={user} commit={commit} ask={ask} />
             </div>
