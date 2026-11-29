@@ -6,6 +6,11 @@
     npm run build      # production build into dist/
     npm run preview
 
+## GitHub Pages preview
+- In the repository settings, open **Pages** and set the build source to **GitHub Actions**.
+- Push to `main` or run the **Deploy to GitHub Pages** workflow manually from the Actions tab.
+- Once the workflow succeeds, the site is available at https://markrusselsantiago.github.io/FINALS/.
+
 ## Layout
 - `index.html` - the single Vite entry document.
 - `src/main.jsx` - hash-based React routing (`#/dashboard`, `#/inventory`, etc.).
