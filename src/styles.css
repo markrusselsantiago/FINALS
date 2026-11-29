@@ -62,6 +62,11 @@
   .gai .sp { flex: 1 1 0%; }
   .gai .sidebar-backdrop { display: none; }
   .gai .lw { display: grid; min-height: 100vh; place-items: center; }
+  .gai .login-page { background: #0f172a; padding: 1.5rem; }
+  .gai .login-card { border-radius: 1rem; padding: 2rem; }
+  .gai .login-brand { margin: 0 0 1.25rem; text-align: center; }
+  .gai .login-brand h1 { margin: 0; color: #1e293b; font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+  .gai .login-brand p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.875rem; }
   .gai .po { display: none; }
 
   @media (max-width: 767px) {

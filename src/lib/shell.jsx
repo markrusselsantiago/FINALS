@@ -67,12 +67,12 @@ function LoginForm() {
   }
 
   return (
-    <div className="lw min-h-screen">
-      <div className="card w-full max-w-sm">
-        <div className="brand justify-center">
-          <Logo />
-          <span>Sign in</span>
-        </div>
+    <div className="lw min-h-screen login-page">
+      <div className="card w-full max-w-sm login-card">
+        <header className="login-brand">
+          <h1>Nicks Inventory System</h1>
+          <p>Aluminum &amp; Glass Fabrication</p>
+        </header>
         {message && <div className="msg">{message}</div>}
         <form onSubmit={submit}>
           <div className="fg !grid-cols-1">
