@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
 import { BK, CO, P, Q, R, bad, exportCsv, nid, now, num, str, sum, today, withLog } from "../lib/core.js";
 import { toast } from "../lib/toast.jsx";
 
 function currentWeekPeriod(date = new Date()) {
-  const thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate() + 1));
   thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
   const year = thursday.getUTCFullYear();
   const yearStart = new Date(Date.UTC(year, 0, 1));
   const week = Math.ceil((((thursday - yearStart) / 86400000) + 1) / 7);
-  return `${year}-W${String(week).padStart(2, "0")}`;
+  return `${year}-SW${String(week).padStart(2, "0")}`;
+}
+
+function weekInputValue(period) {
+  const match = /^(\d{4})-SW(\d{2})$/.exec(period);
+  return match ? `${match[1]}-W${match[2]}` : period;
+}
+
+function weekPeriodFromInput(value) {
+  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  return match ? `${match[1]}-SW${match[2]}` : value;
 }
 
 function displayPeriod(period) {
-  const weekMatch = /^(\d{4})-W(\d{2})$/.exec(period);
+  const weekMatch = /^(\d{4})-(?:SW|W)(\d{2})$/.exec(period);
   if (weekMatch) {
     const start = weekStartDate(period);
     const endDate = new Date(`${start}T00:00:00Z`);
@@ -41,28 +52,19 @@ function displayPeriod(period) {
 }
 
 function periodSortKey(period) {
-  const weekMatch = /^(\d{4})-W(\d{2})$/.exec(period);
-  if (weekMatch) {
-    const year = Number(weekMatch[1]);
-    const week = Number(weekMatch[2]);
-    const jan4 = new Date(Date.UTC(year, 0, 4));
-    const mondayOffset = (jan4.getUTCDay() + 6) % 7;
-    return new Date(Date.UTC(year, 0, 4 - mondayOffset + (week - 1) * 7))
-      .toISOString()
-      .slice(0, 10);
-  }
+  if (/^\d{4}-(?:SW|W)\d{2}$/.test(period)) return weekStartDate(period);
   const monthMatch = /^(\d{4})-(\d{2})$/.exec(period);
   return monthMatch ? `${monthMatch[1]}-${monthMatch[2]}-01` : period;
 }
 
 function weekStartDate(period) {
-  const match = /^(\d{4})-W(\d{2})$/.exec(period);
+  const match = /^(\d{4})-(SW|W)(\d{2})$/.exec(period);
   if (!match) return "";
   const jan4 = new Date(Date.UTC(Number(match[1]), 0, 4));
   const mondayOffset = (jan4.getUTCDay() + 6) % 7;
-  return new Date(Date.UTC(Number(match[1]), 0, 4 - mondayOffset + (Number(match[2]) - 1) * 7))
-    .toISOString()
-    .slice(0, 10);
+  const monday = new Date(Date.UTC(Number(match[1]), 0, 4 - mondayOffset + (Number(match[3]) - 1) * 7));
+  if (match[2] === "SW") monday.setUTCDate(monday.getUTCDate() - 1);
+  return monday.toISOString().slice(0, 10);
 }
 
 function attendanceSummary(records, employeeId, period) {
@@ -451,14 +453,19 @@ export default function Payroll({ db, user, commit, ask }) {
         <div className="bar">
           <label className="fl">
             Payroll week
-            <input
-              type="week"
-              value={per}
-              onChange={(e) => {
-                setPer(e.target.value);
-                setAll(false);
-              }}
-            />
+            <span className="payroll-week-picker">
+              <span>{displayPeriod(per)}</span>
+              <CalendarDays aria-hidden="true" size={18} />
+              <input
+                type="week"
+                aria-label="Choose payroll week"
+                value={weekInputValue(per)}
+                onChange={(e) => {
+                  setPer(weekPeriodFromInput(e.target.value));
+                  setAll(false);
+                }}
+              />
+            </span>
           </label>
           <button className="btn s" onClick={() => setAll(true)}>
             All weeks
@@ -490,8 +497,16 @@ export default function Payroll({ db, user, commit, ask }) {
         <Table
           className="payroll-table"
           cols={[
-            { label: "Pay period" }, { label: "Employee" }, { label: "Days", n: true }, { label: "Basic pay", n: true }, { label: "OT", n: true },
-            { label: "Deduct.", n: true }, { label: "Net pay", n: true }, { label: "Status" }, { label: "Date paid" }, { label: "" },
+            { label: "Pay period", nowrap: true },
+            { label: "Employee", nowrap: true },
+            { label: "Days", n: true, nowrap: true },
+            { label: "Basic pay", n: true, nowrap: true },
+            { label: "OT", n: true, nowrap: true },
+            { label: "Deduct.", n: true, nowrap: true },
+            { label: "Net pay", n: true, nowrap: true },
+            { label: "Status", nowrap: true },
+            { label: "Date paid", nowrap: true },
+            { label: "", nowrap: true },
           ]}
           rows={runs.map((r) => ({
             key: r.id,

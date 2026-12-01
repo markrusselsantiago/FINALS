@@ -2,6 +2,8 @@
 @tailwind components;
 
 @layer base {
+  html { scrollbar-gutter: stable; }
+
   body {
     min-width: 320px;
     background: var(--bg);
@@ -57,7 +59,7 @@
   .gai .side nav a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
   .gai .side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .gai .who { margin-top: auto; display: grid; gap: 0.25rem; font-size: 0.875rem; }
-  .gai .top { position: sticky; top: 0; z-index: 10; display: flex; min-height: 68px; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--bd); background: var(--sf); padding: 0.75rem 1.75rem; box-shadow: 0 2px 8px rgb(16 40 61 / 0.035); }
+  .gai .top { position: sticky; top: 0; z-index: 10; display: flex; min-height: 60px; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--bd); background: var(--sf); padding: 0.5rem 1.5rem; box-shadow: 0 2px 8px rgb(16 40 61 / 0.035); }
   .gai .content { padding: 1.5rem; }
   .gai .sp { flex: 1 1 0%; }
   .gai .sidebar-backdrop { display: none; }
@@ -95,12 +97,127 @@
   .gai .sc b { display: block; margin-top: 0.25rem; font-size: 1.375rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
   .gai .sc.w b { color: #b45309 !important; }
   .gai .sc.i b { color: var(--pr) !important; }
+  .gai .dashboard-page,
+  .gai .reports-page { display: grid; gap: 1.25rem; }
+  .gai .page-intro {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
+    border-bottom: 1px solid var(--bd); padding-bottom: 1rem;
+  }
+  .gai .page-eyebrow,
+  .gai .panel-kicker { margin: 0 0 0.25rem; color: var(--pr); font-size: 0.6875rem; font-weight: 750; letter-spacing: 0.09em; text-transform: uppercase; }
+  .gai .page-intro h2 { margin: 0 0 0.35rem; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+  .gai .page-intro p:last-child { margin: 0; color: var(--mu); }
+  .gai .report-period-note {
+    display: grid; flex: 0 0 auto; gap: 0.125rem; border: 1px solid var(--bd); border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--pr) 6%, var(--sf)); padding: 0.625rem 0.875rem;
+  }
+  .gai .report-period-note span { color: var(--mu); font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+  .gai .report-period-note strong { font-size: 0.8125rem; font-weight: 650; }
+  .gai .quick.dashboard-quick-actions { margin: 0; gap: 0.5rem; }
+  .gai .dashboard-action { min-height: 36px; }
+  .gai .dashboard-page .dashboard-stats .cards,
+  .gai .reports-page .report-stats .cards { margin: 0; gap: 0.75rem; }
+  .gai .dashboard-page .dashboard-stats .cards {
+    display: flex; flex-wrap: wrap; justify-content: center;
+  }
+  .gai .dashboard-page .dashboard-stats .sc,
+  .gai .reports-page .report-stats .sc {
+    min-width: 0; border-radius: 0.75rem; background: var(--sf); padding: 1rem;
+    box-shadow: var(--sh); transition: transform 150ms ease, border-color 150ms ease;
+  }
+  .gai .dashboard-page .dashboard-stats .sc {
+    display: flex; min-height: 126px; flex: 0 1 calc((100% - 2.25rem) / 4);
+    flex-direction: column; justify-content: space-between;
+  }
+  .gai .dashboard-page .dashboard-stats .sc { border-left: 3px solid color-mix(in srgb, var(--pr) 55%, var(--bd)); }
+  .gai .dashboard-page .dashboard-stats .sc.w { border-left-color: var(--wn); }
+  .gai .dashboard-page .dashboard-stats .sc.d { border-left-color: var(--dg); }
+  .gai .dashboard-page .dashboard-stats .sc:hover,
+  .gai .reports-page .report-stats .sc:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--pr) 30%, var(--bd)); }
+  .gai .dashboard-page .dashboard-stats .sc span,
+  .gai .reports-page .report-stats .sc span { min-height: 2.25em; font-size: 0.75rem; font-weight: 600; }
+  .gai .dashboard-page .dashboard-stats .sc b,
+  .gai .reports-page .report-stats .sc b { margin-top: 0.5rem; font-size: clamp(1.15rem, 2vw, 1.5rem); overflow-wrap: anywhere; }
+  .gai .dashboard-page .dashboard-stats .sc b {
+    font-size: clamp(1rem, 1.5vw, 1.25rem);
+    white-space: nowrap;
+  }
+  .gai .dashboard-grid { align-items: start; margin: 0; }
+  .gai .dashboard-panel,
+  .gai .report-panel { min-width: 0; border-radius: 0.875rem; padding: 1.25rem; box-shadow: var(--sh); }
+  .gai .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.875rem; }
+  .gai .panel-heading h2 { margin: 0; font-size: 1rem; font-weight: 650; }
+  .gai .panel-heading .panel-kicker { margin-bottom: 0.125rem; font-size: 0.625rem; }
+  .gai .panel-count {
+    flex: 0 0 auto; border: 1px solid var(--bd); border-radius: 999px;
+    background: var(--bg); padding: 0.2rem 0.6rem; color: var(--mu); font-size: 0.75rem; font-weight: 650;
+  }
+  .gai .dashboard-panel > .tw:last-child,
+  .gai .report-panel > .tw:last-child { margin-bottom: 0; }
+  .gai .dashboard-panel .note { margin: 0 0 0.625rem; }
+  .gai .dashboard-panel .note:last-child { margin-bottom: 0; }
+  .gai .reports-toolbar { display: grid; gap: 1rem; margin: 0; border-radius: 0.875rem; box-shadow: var(--sh); }
+  .gai .filter-heading { margin-bottom: 0.625rem; }
+  .gai .filter-heading h2 { margin: 0; font-size: 0.9375rem; font-weight: 650; }
+  .gai .report-filters { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)) auto; align-items: end; gap: 0.75rem; }
+  .gai .report-filters .fl { min-width: 0; }
+  .gai .report-apply { white-space: nowrap; }
+  .gai .report-actions {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 0.5rem 1rem; border-top: 1px solid var(--bd); padding-top: 0.875rem;
+  }
+  .gai .report-actions > .panel-kicker { margin: 0; }
+  .gai .report-action-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .gai .reports-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: stretch; margin: 0; }
+  .gai .reports-grid .report-panel { min-width: 0; }
+  .gai .chart-legend { display: flex; flex-wrap: wrap; gap: 0.75rem; color: var(--mu); font-size: 0.6875rem; }
+  .gai .chart-legend > span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+  .gai .legend-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; }
+  .gai .stock-in { background: var(--ok); }
+  .gai .stock-out { background: var(--wn); }
+  .gai .report-panel .bars { height: 210px; border-bottom: 1px solid var(--bd); padding: 0.5rem 0.25rem 0.25rem; }
+  .gai .report-panel .bc { min-width: 0; }
+  .gai .report-panel .bp { width: 100%; justify-content: center; }
+  .gai .report-panel .bp i { flex: 1 1 0%; max-width: 0.75rem; border-radius: 3px 3px 0 0; }
+  .gai .reports-page .report-panel.mb-4 { margin-bottom: 0; }
+  @media (max-width: 1100px) {
+    .gai .dashboard-page .dashboard-stats .sc { flex-basis: calc((100% - 1.5rem) / 3); }
+  }
+  @media (max-width: 767px) {
+    .gai .dashboard-page .dashboard-stats .sc { flex-basis: calc((100% - 0.75rem) / 2); }
+  }
+  @media (max-width: 900px) {
+    .gai .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gai .report-apply { grid-column: span 2; }
+  }
+  @media (max-width: 640px) {
+    .gai .page-intro { align-items: flex-start; flex-direction: column; }
+    .gai .page-intro h2 { font-size: 1.25rem; }
+    .gai .reports-grid { grid-template-columns: minmax(0, 1fr); }
+    .gai .reports-toolbar,
+    .gai .dashboard-panel,
+    .gai .report-panel { padding: 1rem; }
+  }
   .gai .attendance-panel .sc.i b { color: #000 !important; }
   .gai .attendance-panel { margin-bottom: 1rem; }
   .gai .attendance-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
   .gai .attendance-heading h2 { margin-top: 0; }
   .gai .attendance-heading p { margin: 0.5rem 0 1rem; }
   .gai .attendance-date { width: min(100%, 14rem); }
+  .gai .payroll-week-picker {
+    position: relative; display: flex; min-width: 16rem; min-height: 40px; align-items: center;
+    justify-content: space-between; gap: 0.75rem; border: 1px solid var(--bd); border-radius: 0.5rem;
+    background: var(--sf); padding: 0.5rem 0.625rem; color: var(--tx);
+  }
+  .gai .payroll-week-picker > span { overflow: hidden; font-size: 0.875rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  .gai .payroll-week-picker > svg { flex: 0 0 auto; color: var(--mu); }
+  .gai .payroll-week-picker input[type="week"] {
+    position: absolute; inset: 0; width: 100%; height: 100%; min-height: 40px; border: 0;
+    padding: 0; opacity: 0; cursor: pointer;
+  }
+  .gai .payroll-week-picker:focus-within {
+    border-color: var(--pr); outline: 2px solid color-mix(in srgb, var(--pr) 22%, transparent); outline-offset: 1px;
+  }
   .gai table.attendance-table { min-width: 600px; }
   .gai table.attendance-table th:nth-child(1) { width: 35%; }
   .gai table.attendance-table th:nth-child(2) { width: 20%; }
@@ -111,21 +228,33 @@
   .gai table.attendance-table td:last-child select { min-width: 10rem; }
   .gai .attendance-employee-id { display: block; margin-top: 0.125rem; font-size: 0.75rem; }
   .gai .attendance-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.75rem; }
-  .gai table.payroll-table { width: 100%; min-width: 0; table-layout: fixed; }
-  .gai table.payroll-table th:nth-child(1) { width: 12%; }
-  .gai table.payroll-table th:nth-child(2) { width: 14%; }
+  .gai table.payroll-table { width: 100%; min-width: 1100px; table-layout: fixed; }
+  .gai table.payroll-table th:nth-child(1) { width: 24%; }
+  .gai table.payroll-table th:nth-child(2) { width: 13%; }
   .gai table.payroll-table th:nth-child(3) { width: 6%; }
-  .gai table.payroll-table th:nth-child(4) { width: 10%; }
+  .gai table.payroll-table th:nth-child(4) { width: 9%; }
   .gai table.payroll-table th:nth-child(5) { width: 6%; }
-  .gai table.payroll-table th:nth-child(6) { width: 8%; }
-  .gai table.payroll-table th:nth-child(7) { width: 10%; }
-  .gai table.payroll-table th:nth-child(8) { width: 8%; }
-  .gai table.payroll-table th:nth-child(9) { width: 9%; }
-  .gai table.payroll-table th:nth-child(10) { width: 17%; }
+  .gai table.payroll-table th:nth-child(6) { width: 7%; }
+  .gai table.payroll-table th:nth-child(7) { width: 9%; }
+  .gai table.payroll-table th:nth-child(8) { width: 9%; }
+  .gai table.payroll-table th:nth-child(9) { width: 8%; }
+  .gai table.payroll-table th:nth-child(10) { width: 9%; }
   .gai table.payroll-table th,
-  .gai table.payroll-table td { padding: 0.625rem 0.65rem; vertical-align: middle; }
-  .gai table.payroll-table th,
-  .gai table.payroll-table td { overflow-wrap: anywhere; }
+  .gai table.payroll-table td {
+    padding: 0.625rem 0.65rem;
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .gai table.payroll-table .attendance-employee-link {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+  .gai table.payroll-table .attendance-employee-id {
+    margin-top: 0;
+  }
   .gai .payroll-actions { align-items: stretch; flex-direction: column; gap: 0.3rem; }
   .gai .payroll-actions .btn { padding: 0.25rem 0.4rem; font-size: 0.75rem; }
   .gai .attendance-employee-link {
@@ -147,6 +276,7 @@
   .gai table.attendance-history-table td { vertical-align: middle; }
   .gai .btn:disabled { cursor: not-allowed; opacity: 0.55; }
   .gai .cols { margin-bottom: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .gai .dashboard-summary > * { min-width: 0; }
   @media (max-width: 900px) { .gai .cols { grid-template-columns: 1fr; } }
   @media (max-width: 900px) {
     .gai .account-heading { flex-direction: column; }
@@ -168,11 +298,12 @@
     .gai table.payroll-table td:nth-child(6),
     .gai table.payroll-table th:nth-child(9),
     .gai table.payroll-table td:nth-child(9) { display: none; }
-    .gai table.payroll-table th:nth-child(1) { width: 20%; }
-    .gai table.payroll-table th:nth-child(2) { width: 25%; }
-    .gai table.payroll-table th:nth-child(7) { width: 20%; }
+    .gai table.payroll-table { min-width: 650px; }
+    .gai table.payroll-table th:nth-child(1) { width: 36%; }
+    .gai table.payroll-table th:nth-child(2) { width: 20%; }
+    .gai table.payroll-table th:nth-child(7) { width: 15%; }
     .gai table.payroll-table th:nth-child(8) { width: 15%; }
-    .gai table.payroll-table th:nth-child(10) { width: 20%; }
+    .gai table.payroll-table th:nth-child(10) { width: 14%; }
     .gai table.payroll-table th,
     .gai table.payroll-table td { padding: 0.45rem 0.3rem; font-size: 0.75rem; }
     .gai .payroll-actions .btn { padding: 0.2rem 0.25rem; font-size: 0.7rem; }
@@ -182,6 +313,21 @@
   .gai .card > h2:first-child { margin-top: 0; }
   .gai .tw { margin-bottom: 1.25rem; overflow: auto; border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); box-shadow: var(--sh); }
   .gai .bar { margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.875rem; }
+  .gai .bar.inventory-filter-bar {
+    flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem;
+  }
+  .gai .bar.movement-filter-bar { flex-wrap: nowrap; gap: 0.5rem; overflow: visible; }
+  .gai .inventory-filter-bar > label,
+  .gai .inventory-filter-bar > .btn,
+  .gai .movement-filter-bar > .fl,
+  .gai .movement-search-group { flex: 0 0 auto; }
+  .gai .inventory-filter-bar > label:nth-child(2) { width: 8.5rem; }
+  .gai .inventory-filter-bar > label:nth-child(3) { width: 7rem; }
+  .gai .inventory-filter-bar > label:nth-child(4) { width: 8rem; }
+  .gai .inventory-filter-bar .fl.g.search-field { width: 17rem; min-width: 17rem; flex: 1 1 17rem; }
+  .gai .movement-filter-bar > .fl { width: 8rem; }
+  .gai .movement-filter-bar > .fl:nth-child(3),
+  .gai .movement-filter-bar > .fl:nth-child(4) { width: 9rem; }
   .gai .account-section { margin-bottom: 1.5rem; border: 1px solid var(--bd); border-radius: 1rem; background: var(--sf); padding: 1.25rem; box-shadow: var(--sh); }
   .gai .account-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
   .gai .account-heading p { max-width: 48rem; margin: 0.5rem 0 1rem; }
@@ -210,8 +356,54 @@
   .gai table.employee-table th,
   .gai table.employee-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
   .gai table.employee-table td:nth-child(3) { overflow-wrap: anywhere; }
+  .gai table.movement-history-table { width: 100%; min-width: 0; table-layout: fixed; }
+  .gai table.movement-history-table th,
+  .gai table.movement-history-table td { overflow-wrap: anywhere; }
+  .gai table.movement-history-table th:nth-child(1) { width: 14%; }
+  .gai table.movement-history-table th:nth-child(2) { width: 8%; }
+  .gai table.movement-history-table th:nth-child(3) { width: 9%; }
+  .gai table.movement-history-table th:nth-child(4) { width: 12%; }
+  .gai table.movement-history-table th:nth-child(5) { width: 9%; }
+  .gai table.movement-history-table th:nth-child(6) { width: 13%; }
+  .gai table.movement-history-table th:nth-child(7) { width: 7%; }
+  .gai table.movement-history-table th:nth-child(8) { width: 6%; }
+  .gai table.movement-history-table th:nth-child(9) { width: 11%; }
+  .gai table.movement-history-table th:nth-child(10) { width: 11%; }
+  @media (max-width: 900px) {
+    .gai table.movement-history-table th:nth-child(6),
+    .gai table.movement-history-table td:nth-child(6),
+    .gai table.movement-history-table th:nth-child(9),
+    .gai table.movement-history-table td:nth-child(9),
+    .gai table.movement-history-table th:nth-child(10),
+    .gai table.movement-history-table td:nth-child(10) { display: none; }
+    .gai table.movement-history-table th:nth-child(1) { width: 18%; }
+    .gai table.movement-history-table th:nth-child(2) { width: 11%; }
+    .gai table.movement-history-table th:nth-child(3) { width: 13%; }
+    .gai table.movement-history-table th:nth-child(4) { width: 24%; }
+    .gai table.movement-history-table th:nth-child(5) { width: 13%; }
+    .gai table.movement-history-table th:nth-child(7) { width: 12%; }
+    .gai table.movement-history-table th:nth-child(8) { width: 9%; }
+  }
+  @media (max-width: 640px) {
+    .gai table.movement-history-table th:nth-child(5),
+    .gai table.movement-history-table td:nth-child(5),
+    .gai table.movement-history-table th:nth-child(8),
+    .gai table.movement-history-table td:nth-child(8) { display: none; }
+    .gai table.movement-history-table th:nth-child(1) { width: 30%; }
+    .gai table.movement-history-table th:nth-child(2) { width: 15%; }
+    .gai table.movement-history-table th:nth-child(3) { width: 18%; }
+    .gai table.movement-history-table th:nth-child(4) { width: 25%; }
+    .gai table.movement-history-table th:nth-child(7) { width: 12%; }
+  }
   .gai .fl { display: grid; gap: 0.375rem; font-size: 0.8125rem; font-weight: 600; }
   .gai .fl.g { min-width: 10rem; flex: 1 1 0%; }
+  .gai .search-field {
+    width: 22rem; min-width: 0; max-width: 100%; flex: 0 1 22rem;
+  }
+  .gai .fl.g.search-field { flex: 0 1 22rem; }
+  .gai .movement-search-group { display: flex; flex: 1 1 auto; min-width: 0; align-items: flex-end; gap: 0.5rem; }
+  .gai .movement-search-group .fl.g.search-field { width: 15rem; flex: 1 1 15rem; }
+  .gai .movement-search-group .btn { align-self: flex-end; flex: 0 0 auto; white-space: nowrap; }
   .gai .fg { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
   .gai .ck { display: block; }
   .gai .act { margin-top: 1rem; display: flex; justify-content: flex-end; gap: 0.5rem; }
@@ -283,6 +475,10 @@
   }
 
   @media (max-width: 767px) {
+    .gai .dashboard-stats .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gai .bar.movement-filter-bar { flex-wrap: wrap; }
+    .gai .movement-filter-bar .movement-search-group { width: 100%; min-width: 0; flex: 1 1 100%; }
+    .gai .movement-filter-bar .movement-search-group .fl.g.search-field { width: auto; min-width: 0; flex: 1 1 0%; }
     .gai .top .menu-btn { display: inline-flex; }
   }
 
@@ -305,7 +501,7 @@
   .gai dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 
   @media (max-width: 767px) {
-    .gai .top { min-height: 56px; padding: 0.625rem 1rem; }
+    .gai .top { min-height: 52px; padding: 0.45rem 0.875rem; }
     .gai .content { padding: 1rem; }
     .gai .card, .gai .account-section { padding: 1rem; }
     .gai .sc { padding: 0.875rem; }

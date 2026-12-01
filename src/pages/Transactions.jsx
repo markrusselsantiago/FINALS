@@ -139,7 +139,7 @@ export default function Transactions({ db, user, commit, ask }) {
       </div>
 
       <h2>Stock Movement History</h2>
-      <div className="bar">
+      <div className="bar movement-filter-bar">
         <label className="fl">
           Movement Type
           <select value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })}>
@@ -176,29 +176,31 @@ export default function Transactions({ db, user, commit, ask }) {
             onChange={(e) => setFilters({ ...filters, to: e.target.value })}
           />
         </label>
-        <label className="fl g">
-          Search Movements
-          <input
-            placeholder="Item, Category, Supplier, Or Staff"
-            value={filters.find}
-            onChange={(e) => setFilters({ ...filters, find: e.target.value })}
-          />
-        </label>
-        {hasFilters && (
+        <div className="movement-search-group">
+          <label className="fl g search-field">
+            Search Movements
+            <input
+              placeholder="Item, Category, Supplier, Or Staff"
+              value={filters.find}
+              onChange={(e) => setFilters({ ...filters, find: e.target.value })}
+            />
+          </label>
           <button
             className="btn s"
+            disabled={!hasFilters}
             onClick={() => setFilters({ type: "", category: "", from: "", to: "", find: "" })}
             type="button"
           >
             Clear Filters
           </button>
-        )}
+        </div>
       </div>
       <p className="mu">
         Showing {Math.min(rows.length, 1000)} Of {rows.length} Matching Movements
       </p>
 
       <Table
+        className="movement-history-table"
         cols={[
           { label: "Date & Time" },
           { label: "Type", nowrap: true },

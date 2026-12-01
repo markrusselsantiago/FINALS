@@ -8,7 +8,7 @@ import {
   CATS,
   DEFAULT_UNIT_BY_CATEGORY,
   GLASS_COLORS,
-  P,
+  PWhole,
   Q,
   UNITS,
   categoryName,
@@ -286,7 +286,7 @@ export default function Inventory({ db, user, commit, ask }) {
       ...(colorOptions
         ? [
             {
-              l: categoryValue === "Aluminum" ? "Aluminum color" : categoryValue === "Glass" ? "Glass color" : "Color (optional)",
+              l: categoryValue === "Aluminum" ? "Aluminum color" : categoryValue === "Glass" ? "Glass color" : "Color",
               n: "color",
               t: "select",
               o: [["", categoryValue === "Accessories" ? "Not specified" : "Select color"], ...colorOptions],
@@ -299,7 +299,7 @@ export default function Inventory({ db, user, commit, ask }) {
       ...(categoryValue === "Glass" || categoryValue === "Accessories"
         ? [
             {
-              l: categoryValue === "Glass" ? "Glass thickness (mm)" : "Thickness (mm, optional)",
+              l: categoryValue === "Glass" ? "Glass thickness" : "Thickness",
               n: "thickness",
               t: "number",
               v: isSameCategory ? itemThickness(it) : "",
@@ -319,7 +319,7 @@ export default function Inventory({ db, user, commit, ask }) {
       },
       ...(it ? [] : [{ l: "Stock quantity", n: "quantity", t: "number", v: "", step: "any" }]),
       ...(it ? [] : [{ l: "Supplier / Source *", n: "supplier", v: "", required: true }]),
-      { l: "Cost price (₱)", n: "cost_price", t: "number", v: it?.cost_price ?? "", step: "0.01" },
+      { l: "Cost price", n: "cost_price", t: "number", v: it?.cost_price ?? "", step: "0.01" },
     ];
   };
 
@@ -329,12 +329,12 @@ export default function Inventory({ db, user, commit, ask }) {
         items={[
           ["Items shown", list.length],
           ["Low / out of stock", list.filter((i) => !i.archived && i.quantity <= minStockLevel(i)).length, "w"],
-          ["Inventory value (cost)", P(sum(active, (i) => i.quantity * i.cost_price))],
+          ["Inventory value", PWhole(sum(active, (i) => i.quantity * i.cost_price))],
         ]}
       />
 
-      <div className="bar">
-        <label className="fl g">
+      <div className="bar inventory-filter-bar">
+        <label className="fl g search-field">
           Search
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or item code" />
         </label>
@@ -398,7 +398,7 @@ export default function Inventory({ db, user, commit, ask }) {
           { label: "Unit" },
           { label: "In stock", n: true, onSort: () => sortBy("quantity") },
           { label: "Cost", n: true, onSort: () => sortBy("cost_price") },
-          { label: "Value (cost)", n: true },
+          { label: "Value", n: true },
           { label: "Status", nowrap: true },
           { label: "" },
         ]}
@@ -412,8 +412,8 @@ export default function Inventory({ db, user, commit, ask }) {
             categoryName(i.category),
             unitLabel(i.unit),
             <b>{Q(i.quantity)}</b>,
-            P(i.cost_price),
-            P(i.quantity * i.cost_price),
+            PWhole(i.cost_price),
+            PWhole(i.quantity * i.cost_price),
             i.archived ? (
               <Badge>Archived</Badge>
             ) : i.quantity <= 0 ? (

@@ -147,12 +147,18 @@ export default function Staff({ db, user, commit, ask }) {
     const name = str(o.name, "Name", 100);
     const email = x.email;
     if (o.password && o.password.length < 8) bad("Password must be at least 8 characters.");
+    if (
+      x.role === "owner" &&
+      x.active &&
+      !o.active &&
+      !db.users.some((account) => account.id !== x.id && account.role === "owner" && account.active)
+    )
+      bad("At least one Owner account must remain active.");
 
     const updated = {
       ...x,
       name,
-      role: "secretary",
-      perms: o.perms,
+      perms: x.role === "secretary" ? o.perms : x.perms,
       active: o.active ? 1 : 0,
       ...(o.password ? { pw: hash(o.password) } : {}),
     };
@@ -161,10 +167,10 @@ export default function Staff({ db, user, commit, ask }) {
         { ...db, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
         user,
         "STAFF_EDIT",
-        `${email} role=secretary active=${!!o.active}`,
+        `${email} role=${x.role} active=${!!o.active}`,
       ),
     );
-    toast("Staff account saved.", "ok");
+    toast("Account saved.", "ok");
   }
 
   function saveEmployee(x, o) {
@@ -275,7 +281,9 @@ export default function Staff({ db, user, commit, ask }) {
   const accountFields = (x) => [
     { l: "Full name *", n: "name", v: x.name },
     { l: "Email", n: "email", v: x.email, readOnly: true },
-    { l: "Allowed modules", n: "perms", t: "checks", o: Object.entries(PERMS), v: x.perms },
+    ...(x.role === "secretary"
+      ? [{ l: "Allowed modules", n: "perms", t: "checks", o: Object.entries(PERMS), v: x.perms }]
+      : []),
     { l: x ? "New password (blank = keep current)" : "Password (min 8 characters)", n: "password", t: "password" },
     { l: "Account active", n: "active", t: "check", v: x.active },
   ];
@@ -338,11 +346,9 @@ export default function Staff({ db, user, commit, ask }) {
                   <span className="mu">No modules assigned</span>
                 ),
                 <Badge k={x.active ? "ok" : "d"}>{x.active ? "Active" : "Disabled"}</Badge>,
-                x.role === "owner" ? "" : (
-                  <button className="btn s sm" onClick={() => setModal({ kind: "acct", row: x })}>
-                    Edit access
-                  </button>
-                ),
+                <button className="btn s sm" onClick={() => setModal({ kind: "acct", row: x })}>
+                  Edit access
+                </button>,
               ],
             };
           })}
@@ -382,7 +388,7 @@ export default function Staff({ db, user, commit, ask }) {
       {modal?.kind === "acct" && (
         <FormDialog
           key={`acct-${modal.row.id}`}
-          title="Manage Secretary Access"
+          title={modal.row.role === "owner" ? "Manage Owner Account" : "Manage Secretary Access"}
           fields={accountFields(modal.row)}
           onSubmit={(o) => saveAccount(modal.row, o)}
           onClose={() => setModal(null)}

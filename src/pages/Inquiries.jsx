@@ -289,7 +289,7 @@ export default function Inquiries() {
             </p>
           )}
           <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="grid min-w-48 flex-1 gap-1 text-sm font-medium">
+            <label className="grid min-w-48 flex-1 gap-1 text-sm font-medium search-field">
               Search
               <input
                 className={`w-full rounded-lg border px-3 py-2 ${
