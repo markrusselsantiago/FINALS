@@ -145,7 +145,7 @@ export default function Inventory({ db, user, commit, ask }) {
           `${code} ${f.name}`,
         ),
       );
-      toast("Item updated.", "ok");
+      toast("Item updated.", "ok"); 
       return;
     }
 
@@ -348,8 +348,8 @@ export default function Inventory({ db, user, commit, ask }) {
             }}
           >
               <option value="id">Default</option>
-            <option value="stock-low">Out of stock to OK</option>
-            <option value="stock-high">OK to out of stock</option>
+            <option value="stock-low">Out of stock - OK</option>
+            <option value="stock-high">OK - Out of stock</option>
               {orderValue === "column" && (
                 <option value="column" disabled>
                   Selected column
