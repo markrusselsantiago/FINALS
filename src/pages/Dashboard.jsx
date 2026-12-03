@@ -1,5 +1,5 @@
 import { Badge, Stats, Table } from "../lib/ui.jsx";
-import { BK, CATS, P, PWhole, Q, can, categoryName, minStockLevel, sum, today, unitLabel } from "../lib/core.js";
+import { BK, CATS, PCompact, PWhole, Q, can, categoryName, minStockLevel, sum, today, unitLabel } from "../lib/core.js";
 import { itemDetails, primaryItem } from "../lib/inventory-items.js";
 
 export default function Dashboard({ db, user }) {
@@ -72,7 +72,7 @@ export default function Dashboard({ db, user }) {
         categoryItems.length,
         categoryItems.filter((item) => item.quantity <= 0).length,
         categoryItems.filter((item) => item.quantity > 0 && item.quantity <= minStockLevel(item)).length,
-        P(sum(categoryItems, (item) => item.quantity * item.cost_price)),
+        PCompact(sum(categoryItems, (item) => item.quantity * item.cost_price)),
       ],
     };
   });

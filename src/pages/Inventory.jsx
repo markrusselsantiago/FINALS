@@ -44,7 +44,7 @@ export default function Inventory({ db, user, commit, ask }) {
   const list = db.items
     .filter(
       (i) =>
-        (show === "arch" || !i.archived) &&
+        (show === "arch" ? i.archived : !i.archived) &&
         (!query || `${i.name}${i.code}${itemType(i)}${itemColor(i)}${itemThickness(i)}`.toLowerCase().includes(query)) &&
         categoryName(i.category) === category &&
         (show !== "low" || i.quantity <= minStockLevel(i)),
@@ -370,7 +370,7 @@ export default function Inventory({ db, user, commit, ask }) {
           <select value={show} onChange={(e) => setShow(e.target.value)}>
             <option value="">All items</option>
             <option value="low">Low stock only</option>
-            <option value="arch">Include archived</option>
+            <option value="arch">Archived only</option>
           </select>
         </label>
         <button

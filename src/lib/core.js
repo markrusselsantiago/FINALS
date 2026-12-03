@@ -72,6 +72,7 @@ const ITEM_CODE_PREFIX = {
 
 export const P = (n) =>
   "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const PCompact = (n) => P(n).replace(/\.00$/, "");
 export const PWhole = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 0 });
 export const Q = (n) => Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 4 });
 export const unitLabel = (unit) => {

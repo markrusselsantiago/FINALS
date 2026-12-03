@@ -7,6 +7,7 @@ import { toast } from "../lib/toast.jsx";
 export default function Transactions({ db, user, commit, ask }) {
   const [form, setForm] = useState({
     type: "in",
+    itemCategory: "",
     itemId: "",
     quantity: "",
     supplier: "",
@@ -22,6 +23,14 @@ export default function Transactions({ db, user, commit, ask }) {
   const options = db.items
     .filter((i) => !i.archived)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const categoryOptions = options.filter((i) => {
+    const category = categoryName(i.category);
+    return form.itemCategory === "ALU"
+      ? category === "Aluminum"
+      : form.itemCategory === "GLS"
+        ? category === "Glass"
+        : form.itemCategory === "ACC" && (category === "Accessories" || category === "Others");
+  });
 
   async function submit(e) {
     e.preventDefault();
@@ -103,10 +112,26 @@ export default function Transactions({ db, user, commit, ask }) {
               </select>
             </label>
             <label className="fl">
-              Item *
-              <select value={form.itemId} onChange={(e) => setForm({ ...form, itemId: e.target.value })}>
-                <option value="">Choose an Item…</option>
-                {options.map((i) => (
+              Category *
+              <select
+                value={form.itemCategory}
+                onChange={(e) => setForm({ ...form, itemCategory: e.target.value, itemId: "" })}
+              >
+                <option value="">Choose a Category…</option>
+                <option value="ALU">ALU</option>
+                <option value="GLS">GLS</option>
+                <option value="ACC">ACC</option>
+              </select>
+            </label>
+            <label className="fl">
+              Item Code *
+              <select
+                disabled={!form.itemCategory}
+                value={form.itemId}
+                onChange={(e) => setForm({ ...form, itemId: e.target.value })}
+              >
+                <option value="">Choose an Item Code…</option>
+                {categoryOptions.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.code} — {i.name}
                   </option>

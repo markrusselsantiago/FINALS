@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
-import { Sidebar } from "../lib/shell.jsx";
-import { can, canAccessSystem, loadDB } from "../lib/core.js";
+import { ModuleHeading, Sidebar } from "../lib/shell.jsx";
+import { Badge, Table } from "../lib/ui.jsx";
+import { applyTheme, can, canAccessSystem, loadDB } from "../lib/core.js";
 const STORAGE_KEY = "gai-prototype-v1";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
 
 function statusStyle(status) {
-  if (status === "New") return "bg-sky-100 text-sky-800";
-  if (status === "Completed") return "bg-green-100 text-green-800";
-  return "bg-amber-100 text-amber-800";
+  if (status === "New") return "i";
+  if (status === "Completed") return "ok";
+  return "w";
 }
 
 export default function Inquiries() {
@@ -67,6 +68,10 @@ export default function Inquiries() {
     const timer = window.setTimeout(() => setToast(""), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (database) applyTheme(database.theme || "light");
+  }, [database?.theme]);
 
   const inquiries = database?.inq || [];
   const filteredInquiries = useMemo(() => {
@@ -172,16 +177,13 @@ export default function Inquiries() {
 
   if (initialError) {
     return (
-      <main className="gai mx-auto mt-10 max-w-xl rounded-xl bg-white p-6 shadow">
-        <h1 className="text-xl font-semibold">Customer Inquiries</h1>
-        <p className="mt-3 text-red-700">{initialError}</p>
-        <a
-          className="mt-4 inline-block text-blue-700 underline"
-          href="#/login"
-        >
-          Return to sign in
-        </a>
-      </main>
+      <div className="gai">
+        <main className="card inquiry-error-page">
+          <ModuleHeading pageKey="inq" />
+          <div className="msg">{initialError}</div>
+          <a className="btn s" href="#/login">Return to sign in</a>
+        </main>
+      </div>
     );
   }
 
@@ -198,250 +200,142 @@ export default function Inquiries() {
 
   const hasAccess = can(user, "inquiries");
   const isDark = database.theme === "dark";
-  const surface = isDark
-    ? "border-slate-700 bg-slate-800 text-slate-100"
-    : "border-slate-200 bg-white text-slate-900";
 
   if (!hasAccess) {
     return (
-      <main className="gai mx-auto mt-10 max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow">
-        <h1 className="text-xl font-semibold">Access denied</h1>
-        <p className="mt-2 text-slate-600">
-          Your account does not have permission to view customer inquiries.
-        </p>
-        <a
-          className="mt-4 inline-block text-blue-700 underline"
-          href="#/dashboard"
-        >
-          Return to dashboard
-        </a>
-      </main>
+      <div className="gai">
+        <main className="card inquiry-error-page">
+          <h1>Access denied</h1>
+          <p className="mu">
+            Your account does not have permission to view customer inquiries.
+          </p>
+          <a className="btn s" href="#/dashboard">Return to dashboard</a>
+        </main>
+      </div>
     );
   }
 
   return (
-    <div
-      className={`gai min-h-screen ${
-        isDark ? "bg-slate-900 text-slate-100" : "bg-slate-100 text-slate-900"
-      } md:grid ${
-        sidebarCollapsed
-          ? "md:grid-cols-[72px_minmax(0,1fr)]"
-          : "md:grid-cols-[240px_minmax(0,1fr)]"
-      }`}
-    >
-      <Sidebar
-        user={user}
-        pageKey="inq"
-        collapsed={sidebarCollapsed}
-        menuOpen={menuOpen}
-        onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
-        onLogout={logout}
-      />
-
-      <main className="min-w-0">
-        <header
-          className={`flex items-center gap-3 border-b px-5 py-3 ${
-            isDark
-              ? "border-slate-700 bg-slate-800"
-              : "border-slate-200 bg-white"
-          }`}
-        >
-          <button
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-            className={`rounded-lg border px-3 py-2 md:hidden ${
-              isDark
-                ? "border-slate-600 text-slate-100"
-                : "border-slate-300 text-slate-800"
-            }`}
-            onClick={() => setMenuOpen((open) => !open)}
-            type="button"
-          >
-            {menuOpen ? (
-              <X aria-hidden="true" size={18} strokeWidth={1.8} />
-            ) : (
-              <Menu aria-hidden="true" size={18} strokeWidth={1.8} />
-            )}
-          </button>
-          <h1 className="text-xl font-semibold">Customer Inquiries</h1>
-          <span className="flex-1" />
-          <button
-            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            className={`rounded-lg border px-3 py-2 ${
-              isDark
-                ? "border-slate-600 text-slate-100"
-                : "border-slate-300 text-slate-800"
-            }`}
-            onClick={updateTheme}
-            type="button"
-          >
-            {isDark ? (
-              <Sun aria-hidden="true" size={18} strokeWidth={1.8} />
-            ) : (
-              <Moon aria-hidden="true" size={18} strokeWidth={1.8} />
-            )}
-          </button>
-        </header>
-
-        <section className="p-5">
-          {initialError && (
-            <p className="mb-4 rounded-lg bg-red-100 px-3 py-2 text-red-800">
-              {initialError}
-            </p>
-          )}
-          <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="grid min-w-48 flex-1 gap-1 text-sm font-medium search-field">
-              Search
-              <input
-                className={`w-full rounded-lg border px-3 py-2 ${
-                  isDark
-                    ? "border-slate-600 bg-slate-800 text-white"
-                    : "border-slate-300 bg-white text-slate-900"
-                }`}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Name, contact, subject, message"
-                type="search"
-                value={search}
-              />
-            </label>
-            <label className="grid gap-1 text-sm font-medium">
-              Status
-              <select
-                className={`rounded-lg border px-3 py-2 ${
-                  isDark
-                    ? "border-slate-600 bg-slate-800 text-white"
-                    : "border-slate-300 bg-white text-slate-900"
-                }`}
-                onChange={(event) => setStatusFilter(event.target.value)}
-                value={statusFilter}
-              >
-                <option value="">All statuses</option>
-                {STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className={`overflow-x-auto rounded-xl border ${surface}`}>
-            <table className="w-full border-collapse text-left text-sm">
-              <thead
-                className={
-                  isDark ? "bg-slate-700 text-slate-100" : "bg-slate-50"
-                }
-              >
-                <tr>
-                  {[
-                    "Received",
-                    "Customer",
-                    "Contact",
-                    "Subject",
-                    "Type",
-                    "Status",
-                    "",
-                  ].map((heading) => (
-                    <th
-                      className="whitespace-nowrap border-b border-inherit px-3 py-3 font-semibold"
-                      key={heading || "actions"}
-                      scope="col"
-                    >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredInquiries.length ? (
-                  filteredInquiries.map((inquiry) => (
-                    <tr
-                      className={
-                        isDark
-                          ? "border-b border-slate-700 last:border-0"
-                          : "border-b border-slate-200 last:border-0"
-                      }
-                      key={inquiry.id}
-                    >
-                      <td className="whitespace-nowrap px-3 py-3 align-top">
-                        {inquiry.at}
-                      </td>
-                      <td className="px-3 py-3 align-top font-medium">
-                        {inquiry.name}
-                      </td>
-                      <td className="px-3 py-3 align-top">{inquiry.contact}</td>
-                      <td className="min-w-48 px-3 py-3 align-top">
-                        <div className="font-medium">{inquiry.subject}</div>
-                        <p
-                          className={`mt-1 whitespace-pre-wrap ${
-                            isDark ? "text-slate-300" : "text-slate-500"
-                          }`}
-                        >
-                          {inquiry.message}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 align-top">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-1 text-xs ${
-                            isDark
-                              ? "bg-slate-700 text-slate-200"
-                              : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {inquiry.kind === "quotation"
-                            ? "Quotation"
-                            : "Inquiry"}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 align-top">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-1 text-xs ${statusStyle(
-                            inquiry.status,
-                          )}`}
-                        >
-                          {inquiry.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 align-top">
-                        <button
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
-                          onClick={() => openInquiry(inquiry)}
-                          type="button"
-                        >
-                          Open
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      className={`px-4 py-10 text-center ${
-                        isDark ? "text-slate-300" : "text-slate-500"
-                      }`}
-                      colSpan="7"
-                    >
-                      No customer inquiries match these filters.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </main>
-
-      {menuOpen && (
-        <button
-          aria-label="Close navigation"
-          className="fixed inset-0 z-20 bg-black/50 md:hidden"
-          onClick={() => setMenuOpen(false)}
-          type="button"
+    <div className="gai">
+      <div className={`app min-h-screen${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+        <Sidebar
+          user={user}
+          pageKey="inq"
+          collapsed={sidebarCollapsed}
+          menuOpen={menuOpen}
+          onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          onLogout={logout}
+          onNavigate={() => setMenuOpen(false)}
         />
-      )}
+
+        <div className="main">
+          <header className="top">
+            <button
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+              aria-expanded={menuOpen}
+              aria-controls="side"
+              className="btn s sm menu-btn"
+              onClick={() => setMenuOpen((open) => !open)}
+              type="button"
+            >
+              {menuOpen ? (
+                <X aria-hidden="true" size={18} strokeWidth={1.8} />
+              ) : (
+                <Menu aria-hidden="true" size={18} strokeWidth={1.8} />
+              )}
+            </button>
+            <ModuleHeading pageKey="inq" />
+            <span className="sp" />
+            <button
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className="btn s sm"
+              onClick={updateTheme}
+              type="button"
+            >
+              {isDark ? (
+                <Sun aria-hidden="true" size={18} strokeWidth={1.8} />
+              ) : (
+                <Moon aria-hidden="true" size={18} strokeWidth={1.8} />
+              )}
+            </button>
+          </header>
+          {menuOpen && (
+            <button
+              className="sidebar-backdrop"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close navigation"
+              tabIndex={-1}
+            />
+          )}
+
+          <div className="content module-layout inquiries-page">
+            {initialError && <div className="msg">{initialError}</div>}
+            <div className="bar inquiry-filter-bar">
+              <label className="fl g search-field">
+                Search
+                <input
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Name, contact, subject, message"
+                  type="search"
+                  value={search}
+                />
+              </label>
+              <label className="fl inquiry-status-filter">
+                Status
+                <select
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  value={statusFilter}
+                >
+                  <option value="">All statuses</option>
+                  {STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <Table
+              className="inquiries-table"
+              cols={[
+                { label: "Received", nowrap: true },
+                { label: "Customer" },
+                { label: "Contact" },
+                { label: "Subject" },
+                { label: "Type", nowrap: true },
+                { label: "Status", nowrap: true },
+                { label: "" },
+              ]}
+              rows={filteredInquiries.map((inquiry) => ({
+                key: inquiry.id,
+                cells: [
+                  inquiry.at,
+                  inquiry.name,
+                  inquiry.contact,
+                  <div>
+                    <b>{inquiry.subject}</b>
+                    <p className="mu inquiry-message-preview">{inquiry.message}</p>
+                  </div>,
+                  <Badge>{inquiry.kind === "quotation" ? "Quotation" : "Inquiry"}</Badge>,
+                  <Badge k={statusStyle(inquiry.status)}>{inquiry.status}</Badge>,
+                  <button
+                    className="btn s sm"
+                    onClick={() => openInquiry(inquiry)}
+                    type="button"
+                  >
+                    Open
+                  </button>,
+                ],
+              }))}
+              empty="No customer inquiries match these filters."
+            />
+          </div>
+        </div>
+      </div>
 
       {activeInquiry && (
         <div
-          className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4"
+          className="inquiry-dialog-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setActiveInquiry(null);
           }}
@@ -449,40 +343,27 @@ export default function Inquiries() {
           <section
             aria-labelledby="inquiry-dialog-title"
             aria-modal="true"
-            className={`max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border p-5 shadow-xl ${surface}`}
+            className="card inquiry-dialog"
             role="dialog"
           >
-            <h2 className="text-xl font-semibold" id="inquiry-dialog-title">
+            <h2 id="inquiry-dialog-title">
               {activeInquiry.subject}
             </h2>
-            <p className={isDark ? "text-slate-300" : "text-slate-500"}>
+            <p className="mu inquiry-meta">
               {activeInquiry.name} · {activeInquiry.contact} ·{" "}
               {activeInquiry.at}
             </p>
-            <div
-              className={`my-4 whitespace-pre-wrap rounded-lg p-4 ${
-                isDark ? "bg-slate-700" : "bg-slate-50"
-              }`}
-            >
+            <div className="inquiry-message">
               {activeInquiry.message}
             </div>
-            <p className="mb-2 font-semibold">History</p>
-            <p
-              className={`mb-5 whitespace-pre-wrap ${
-                isDark ? "text-slate-300" : "text-slate-600"
-              }`}
-            >
+            <h3>History</h3>
+            <p className="mu inquiry-history">
               {activeInquiry.notes || "No notes yet."}
             </p>
-            <form className="grid gap-4" onSubmit={saveInquiry}>
-              <label className="grid gap-1 text-sm font-medium">
+            <form className="fg inquiry-form" onSubmit={saveInquiry}>
+              <label className="fl">
                 Status
                 <select
-                  className={`rounded-lg border px-3 py-2 ${
-                    isDark
-                      ? "border-slate-600 bg-slate-800 text-white"
-                      : "border-slate-300 bg-white text-slate-900"
-                  }`}
                   onChange={(event) => setEditStatus(event.target.value)}
                   value={editStatus}
                 >
@@ -493,38 +374,29 @@ export default function Inquiries() {
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 text-sm font-medium">
+              <label className="fl">
                 Add follow-up / quotation note
                 <textarea
-                  className={`min-h-24 rounded-lg border px-3 py-2 ${
-                    isDark
-                      ? "border-slate-600 bg-slate-800 text-white"
-                      : "border-slate-300 bg-white text-slate-900"
-                  }`}
                   maxLength="1000"
                   onChange={(event) => setNote(event.target.value)}
                   value={note}
                 />
               </label>
               {initialError && (
-                <p className="rounded-lg bg-red-100 px-3 py-2 text-red-800">
+                <div className="msg">
                   {initialError}
-                </p>
+                </div>
               )}
-              <div className="flex justify-end gap-2">
+              <div className="inquiry-actions">
                 <button
-                  className={`rounded-lg border px-4 py-2 ${
-                    isDark
-                      ? "border-slate-600 hover:bg-slate-700"
-                      : "border-slate-300 hover:bg-slate-100"
-                  }`}
+                  className="btn s"
                   onClick={() => setActiveInquiry(null)}
                   type="button"
                 >
                   Cancel
                 </button>
                 <button
-                  className="rounded-lg bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800"
+                  className="btn"
                   type="submit"
                 >
                   Save
@@ -536,11 +408,8 @@ export default function Inquiries() {
       )}
 
       {toast && (
-        <div
-          className="fixed bottom-4 right-4 z-50 rounded-lg bg-green-700 px-4 py-3 text-white shadow-lg"
-          role="status"
-        >
-          {toast}
+        <div className="toasts" role="status">
+          <div className="toast">{toast}</div>
         </div>
       )}
     </div>

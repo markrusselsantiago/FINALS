@@ -40,6 +40,8 @@
   .gai h3 { margin: 0.5rem 0; font-size: 1rem; font-weight: 600; line-height: 1.4; }
   .gai :where(p) { margin: 1rem 0; }
   .gai .top h1 { margin: 0; font-size: 1.25rem; }
+  .gai .module-heading { min-width: 0; }
+  .gai .module-heading h1 { margin: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.2; }
 
   /* layout */
   .gai .app { display: grid; min-height: 100vh; grid-template-columns: 256px minmax(0, 1fr); }
@@ -126,8 +128,8 @@
     box-shadow: var(--sh); transition: transform 150ms ease, border-color 150ms ease;
   }
   .gai .dashboard-page .dashboard-stats .sc {
-    display: flex; min-height: 126px; flex: 0 1 calc((100% - 2.25rem) / 4);
-    flex-direction: column; justify-content: space-between;
+    display: flex; min-height: 0; flex: 0 1 calc((100% - 2.25rem) / 4);
+    flex-direction: column; justify-content: flex-start; gap: 0.25rem;
   }
   .gai .dashboard-page .dashboard-stats .sc { border-left: 3px solid color-mix(in srgb, var(--pr) 55%, var(--bd)); }
   .gai .dashboard-page .dashboard-stats .sc.w { border-left-color: var(--wn); }
@@ -136,9 +138,11 @@
   .gai .reports-page .report-stats .sc:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--pr) 30%, var(--bd)); }
   .gai .dashboard-page .dashboard-stats .sc span,
   .gai .reports-page .report-stats .sc span { min-height: 2.25em; font-size: 0.75rem; font-weight: 600; }
+  .gai .dashboard-page .dashboard-stats .sc span { min-height: 0; }
   .gai .dashboard-page .dashboard-stats .sc b,
   .gai .reports-page .report-stats .sc b { margin-top: 0.5rem; font-size: clamp(1.15rem, 2vw, 1.5rem); overflow-wrap: anywhere; }
   .gai .dashboard-page .dashboard-stats .sc b {
+    margin-top: 0;
     font-size: clamp(1rem, 1.5vw, 1.25rem);
     white-space: nowrap;
   }
@@ -218,17 +222,19 @@
   .gai .payroll-week-picker:focus-within {
     border-color: var(--pr); outline: 2px solid color-mix(in srgb, var(--pr) 22%, transparent); outline-offset: 1px;
   }
-  .gai table.attendance-table { min-width: 600px; }
-  .gai table.attendance-table th:nth-child(1) { width: 35%; }
-  .gai table.attendance-table th:nth-child(2) { width: 20%; }
-  .gai table.attendance-table th:nth-child(3) { width: 20%; }
-  .gai table.attendance-table th:nth-child(4) { width: 25%; }
+  .gai table.attendance-table { width: 100%; min-width: 0; table-layout: fixed; }
+  .gai table.attendance-table th:nth-child(1) { width: 30%; }
+  .gai table.attendance-table th:nth-child(2) { width: 16%; }
+  .gai table.attendance-table th:nth-child(3) { width: 17%; }
+  .gai table.attendance-table th:nth-child(4) { width: 19%; }
+  .gai table.attendance-table th:nth-child(5) { width: 18%; }
   .gai table.attendance-table th,
-  .gai table.attendance-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
-  .gai table.attendance-table td:last-child select { min-width: 10rem; }
+  .gai table.attendance-table td { padding: 0.45rem 0.35rem; vertical-align: middle; font-size: 0.75rem; }
+  .gai table.attendance-table select,
+  .gai table.attendance-table input { width: 100%; min-width: 0; min-height: 34px; padding: 0.35rem; font-size: 0.75rem; }
   .gai .attendance-employee-id { display: block; margin-top: 0.125rem; font-size: 0.75rem; }
   .gai .attendance-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.75rem; }
-  .gai table.payroll-table { width: 100%; min-width: 1100px; table-layout: fixed; }
+  .gai table.payroll-table { width: 100%; min-width: 0; table-layout: fixed; }
   .gai table.payroll-table th:nth-child(1) { width: 24%; }
   .gai table.payroll-table th:nth-child(2) { width: 13%; }
   .gai table.payroll-table th:nth-child(3) { width: 6%; }
@@ -241,10 +247,11 @@
   .gai table.payroll-table th:nth-child(10) { width: 9%; }
   .gai table.payroll-table th,
   .gai table.payroll-table td {
-    padding: 0.625rem 0.65rem;
+    padding: 0.4rem 0.3rem;
     vertical-align: middle;
-    white-space: nowrap;
-    overflow-wrap: normal;
+    font-size: 0.75rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .gai table.payroll-table .attendance-employee-link {
     flex-direction: row;
@@ -256,7 +263,11 @@
     margin-top: 0;
   }
   .gai .payroll-actions { align-items: stretch; flex-direction: column; gap: 0.3rem; }
-  .gai .payroll-actions .btn { padding: 0.25rem 0.4rem; font-size: 0.75rem; }
+  .gai .payroll-actions .btn {
+    width: 100%; min-width: 0; overflow: hidden; padding: 0.2rem 0.25rem;
+    font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .gai .pay-dialog-summary p { margin: 0.25rem 0; }
   .gai .attendance-employee-link {
     display: flex; width: 100%; flex-direction: column; align-items: flex-start;
     border: 0; background: transparent; padding: 0; color: #000; font: inherit;
@@ -286,6 +297,16 @@
     .gai .attendance-heading { flex-direction: column; }
     .gai .attendance-date { width: 100%; }
     .gai .attendance-actions { align-items: stretch; flex-direction: column; }
+    .gai table.attendance-table th:nth-child(2),
+    .gai table.attendance-table td:nth-child(2) { display: none; }
+    .gai table.attendance-table th:nth-child(1) { width: 34%; }
+    .gai table.attendance-table th:nth-child(3) { width: 20%; }
+    .gai table.attendance-table th:nth-child(4),
+    .gai table.attendance-table th:nth-child(5) { width: 23%; }
+    .gai table.attendance-table th,
+    .gai table.attendance-table td { padding: 0.3rem 0.2rem; font-size: 0.6875rem; }
+    .gai table.attendance-table select,
+    .gai table.attendance-table input { min-height: 32px; padding: 0.25rem 0.2rem; font-size: 0.6875rem; }
   }
   @media (max-width: 767px) {
     .gai table.payroll-table th:nth-child(3),
@@ -298,15 +319,16 @@
     .gai table.payroll-table td:nth-child(6),
     .gai table.payroll-table th:nth-child(9),
     .gai table.payroll-table td:nth-child(9) { display: none; }
-    .gai table.payroll-table { min-width: 650px; }
+    .gai table.payroll-table { min-width: 0; }
     .gai table.payroll-table th:nth-child(1) { width: 36%; }
     .gai table.payroll-table th:nth-child(2) { width: 20%; }
     .gai table.payroll-table th:nth-child(7) { width: 15%; }
     .gai table.payroll-table th:nth-child(8) { width: 15%; }
     .gai table.payroll-table th:nth-child(10) { width: 14%; }
     .gai table.payroll-table th,
-    .gai table.payroll-table td { padding: 0.45rem 0.3rem; font-size: 0.75rem; }
-    .gai .payroll-actions .btn { padding: 0.2rem 0.25rem; font-size: 0.7rem; }
+    .gai table.payroll-table td { padding: 0.3rem 0.15rem; font-size: 0.6875rem; }
+    .gai table.payroll-table .attendance-employee-link { flex-direction: column; align-items: flex-start; white-space: normal; }
+    .gai .payroll-actions .btn { padding: 0.15rem; font-size: 0.625rem; }
   }
   .gai .quick { margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .gai .card { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 1.25rem; box-shadow: var(--sh); }
@@ -358,17 +380,23 @@
   .gai table.employee-table td:nth-child(3) { overflow-wrap: anywhere; }
   .gai table.movement-history-table { width: 100%; min-width: 0; table-layout: fixed; }
   .gai table.movement-history-table th,
-  .gai table.movement-history-table td { overflow-wrap: anywhere; }
-  .gai table.movement-history-table th:nth-child(1) { width: 14%; }
-  .gai table.movement-history-table th:nth-child(2) { width: 8%; }
-  .gai table.movement-history-table th:nth-child(3) { width: 9%; }
+  .gai table.movement-history-table td {
+    overflow: hidden;
+    overflow-wrap: normal;
+    padding: 0.55rem 0.35rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gai table.movement-history-table th:nth-child(1) { width: 16%; }
+  .gai table.movement-history-table th:nth-child(2) { width: 9%; }
+  .gai table.movement-history-table th:nth-child(3) { width: 8%; }
   .gai table.movement-history-table th:nth-child(4) { width: 12%; }
   .gai table.movement-history-table th:nth-child(5) { width: 9%; }
-  .gai table.movement-history-table th:nth-child(6) { width: 13%; }
+  .gai table.movement-history-table th:nth-child(6) { width: 12%; }
   .gai table.movement-history-table th:nth-child(7) { width: 7%; }
-  .gai table.movement-history-table th:nth-child(8) { width: 6%; }
-  .gai table.movement-history-table th:nth-child(9) { width: 11%; }
-  .gai table.movement-history-table th:nth-child(10) { width: 11%; }
+  .gai table.movement-history-table th:nth-child(8) { width: 7%; }
+  .gai table.movement-history-table th:nth-child(9) { width: 10%; }
+  .gai table.movement-history-table th:nth-child(10) { width: 10%; }
   @media (max-width: 900px) {
     .gai table.movement-history-table th:nth-child(6),
     .gai table.movement-history-table td:nth-child(6),
@@ -401,6 +429,40 @@
     width: 22rem; min-width: 0; max-width: 100%; flex: 0 1 22rem;
   }
   .gai .fl.g.search-field { flex: 0 1 22rem; }
+  .gai .inquiry-filter-bar { align-items: flex-end; margin-bottom: 1rem; }
+  .gai .inquiry-status-filter { width: 13rem; }
+  .gai .activity-filter-bar {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 0.8fr);
+    align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem;
+  }
+  .gai .activity-filter-bar > .search-field { width: auto; max-width: none; flex: initial; }
+  .gai .activity-action-filters { display: flex; min-width: 0; align-items: flex-end; gap: 0.5rem; }
+  .gai .activity-action-filter,
+  .gai .activity-subaction-filter { min-width: 0; flex: 1 1 0%; }
+  .gai .activity-who-filter { width: auto; min-width: 0; }
+  @media (max-width: 767px) {
+    .gai .activity-filter-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .gai .activity-filter-bar > .search-field { grid-column: 1 / -1; }
+    .gai .activity-action-filters { grid-column: 1; }
+    .gai .activity-who-filter { grid-column: 2; }
+  }
+  .gai table.inquiries-table { min-width: 760px; }
+  .gai table.inquiries-table td { vertical-align: top; }
+  .gai .inquiry-message-preview { margin: 0.25rem 0 0; color: var(--mu); white-space: pre-wrap; }
+  .gai .inquiry-error-page { width: min(36rem, calc(100% - 2rem)); margin: 2.5rem auto; }
+  .gai .inquiry-error-page h1 { margin-top: 0; }
+  .gai .inquiry-error-page .btn { margin-top: 0.5rem; }
+  .gai .inquiry-dialog-backdrop {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    background: rgb(0 0 0 / 0.55); padding: 1rem;
+  }
+  .gai .inquiry-dialog { width: min(560px, 100%); max-height: 90vh; overflow-y: auto; margin: 0; }
+  .gai .inquiry-dialog h2 { margin-top: 0; }
+  .gai .inquiry-meta { margin: 0.25rem 0 1rem; }
+  .gai .inquiry-message { margin: 1rem 0; border-radius: 0.5rem; background: var(--bg); padding: 0.75rem; white-space: pre-wrap; }
+  .gai .inquiry-history { margin: 0 0 1rem; white-space: pre-wrap; }
+  .gai .inquiry-form { grid-template-columns: minmax(0, 1fr); }
+  .gai .inquiry-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem; }
   .gai .movement-search-group { display: flex; flex: 1 1 auto; min-width: 0; align-items: flex-end; gap: 0.5rem; }
   .gai .movement-search-group .fl.g.search-field { width: 15rem; flex: 1 1 15rem; }
   .gai .movement-search-group .btn { align-self: flex-end; flex: 0 0 auto; white-space: nowrap; }
@@ -516,3 +578,10 @@
 }
 
 @tailwind utilities;
+
+.gai .module-layout {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+}
+.gai .module-layout > :where(*) { margin-block: 0; }

@@ -21,15 +21,56 @@ import { Logo, useConfirm } from "./ui.jsx";
 import { toast } from "./toast.jsx";
 
 export const PAGES = {
-  dash: { perm: "any", label: "Dashboard", href: "#/dashboard" },
-  inv: { perm: "inventory", label: "Inventory", href: "#/inventory" },
-  tx: { perm: "transactions", label: "Stock Movements", href: "#/transactions" },
-  inq: { perm: "inquiries", label: "Customer Inquiries", href: "#/inquiries" },
-  rep: { perm: "reports", label: "Reports & Analytics", href: "#/reports" },
-  staff: { perm: "owner", label: "Employees", href: "#/staff" },
-  pay: { perm: "owner", label: "Payroll", href: "#/payroll" },
-  activity: { perm: "owner", label: "Activity Logs", href: "#/activity-log" },
+  dash: {
+    perm: "any",
+    label: "Dashboard",
+    href: "#/dashboard",
+  },
+  inv: {
+    perm: "inventory",
+    label: "Inventory",
+    href: "#/inventory",
+  },
+  tx: {
+    perm: "transactions",
+    label: "Stock Movements",
+    href: "#/transactions",
+  },
+  inq: {
+    perm: "inquiries",
+    label: "Customer Inquiries",
+    href: "#/inquiries",
+  },
+  rep: {
+    perm: "reports",
+    label: "Reports & Analytics",
+    href: "#/reports",
+  },
+  staff: {
+    perm: "owner",
+    label: "Employees",
+    href: "#/staff",
+  },
+  pay: {
+    perm: "owner",
+    label: "Payroll",
+    href: "#/payroll",
+  },
+  activity: {
+    perm: "owner",
+    label: "Activity Logs",
+    href: "#/activity-log",
+  },
 };
+
+export function ModuleHeading({ pageKey }) {
+  const { label } = PAGES[pageKey];
+  return (
+    <div className="module-heading">
+      <h1>{label}</h1>
+    </div>
+  );
+}
 
 const pageIcons = {
   "#/dashboard": LayoutDashboard,
@@ -252,7 +293,7 @@ export function createModulePage(pageKey, Content) {
                   <Menu aria-hidden="true" size={18} strokeWidth={1.8} />
                 )}
               </button>
-              <h1>{PAGES[pageKey].label}</h1>
+              <ModuleHeading pageKey={pageKey} />
               <span className="sp" />
               <button
                 className="btn s sm"
@@ -275,7 +316,9 @@ export function createModulePage(pageKey, Content) {
               />
             )}
             <div className="content">
-              <Content db={db} user={user} commit={commit} ask={ask} />
+              <div className="module-layout">
+                <Content db={db} user={user} commit={commit} ask={ask} />
+              </div>
             </div>
           </div>
         </div>

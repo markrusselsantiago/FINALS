@@ -69,19 +69,20 @@ function weekStartDate(period) {
 
 function attendanceSummary(records, employeeId, period) {
   const start = weekStartDate(period);
-  if (!start) return { days: 0, present: 0, halfDays: 0, absent: 0 };
+  if (!start) return { days: 0, present: 0, halfDays: 0, absent: 0, deductions: 0 };
   const endDate = new Date(`${start}T00:00:00Z`);
   endDate.setUTCDate(endDate.getUTCDate() + 6);
   const end = endDate.toISOString().slice(0, 10);
   const byDate = new Map();
   (Array.isArray(records) ? records : [])
     .filter((record) => record.employee_id === employeeId && record.date >= start && record.date <= end)
-    .forEach((record) => byDate.set(record.date, record.status));
-  const statuses = [...byDate.values()];
-  const present = statuses.filter((status) => status === "present").length;
-  const halfDays = statuses.filter((status) => status === "half_day").length;
-  const absent = statuses.filter((status) => status === "absent").length;
-  return { days: present + halfDays * 0.5, present, halfDays, absent };
+    .forEach((record) => byDate.set(record.date, record));
+  const recordsInPeriod = [...byDate.values()];
+  const present = recordsInPeriod.filter((record) => record.status === "present").length;
+  const halfDays = recordsInPeriod.filter((record) => record.status === "half_day").length;
+  const absent = recordsInPeriod.filter((record) => record.status === "absent").length;
+  const deductions = R(recordsInPeriod.reduce((total, record) => total + (Number(record.deduction) || 0), 0));
+  return { days: present + halfDays * 0.5, present, halfDays, absent, deductions };
 }
 
 function validDate(value) {
@@ -161,6 +162,7 @@ export default function Payroll({ db, user, commit, ask }) {
   const [printBody, setPrintBody] = useState(null);
   const [attendanceDate, setAttendanceDate] = useState(today());
   const [attendanceStatuses, setAttendanceStatuses] = useState({});
+  const [attendanceDeductions, setAttendanceDeductions] = useState({});
   const [attendanceEmployee, setAttendanceEmployee] = useState(null);
 
   // Mirrors the original window.print() on payslip / report, run after the markup is in place.
@@ -176,12 +178,15 @@ export default function Payroll({ db, user, commit, ask }) {
   );
   useEffect(() => {
     const savedStatuses = {};
+    const savedDeductions = {};
     attendanceRecords
       .filter((record) => record.date === attendanceDate)
       .forEach((record) => {
         savedStatuses[String(record.employee_id)] = record.status;
+        savedDeductions[String(record.employee_id)] = record.deduction == null ? "" : String(record.deduction);
       });
     setAttendanceStatuses(savedStatuses);
+    setAttendanceDeductions(savedDeductions);
   }, [attendanceDate, db.attendance]);
 
   const attendanceCounts = attendanceRoster.reduce(
@@ -215,6 +220,9 @@ export default function Payroll({ db, user, commit, ask }) {
           employee_id: employee.id,
           date: attendanceDate,
           status: attendanceStatuses[String(employee.id)],
+          deduction: ["present", "half_day"].includes(attendanceStatuses[String(employee.id)])
+            ? num(attendanceDeductions[String(employee.id)] ?? "", "Attendance deduction", 0, 0)
+            : 0,
           updated_at: now(),
         };
         if (existingIndex >= 0) updatedAttendance[existingIndex] = nextRecord;
@@ -242,7 +250,8 @@ export default function Payroll({ db, user, commit, ask }) {
         const existing = runIndex >= 0 ? nextRuns[runIndex] : null;
         const overtime = existing?.overtime ?? 0;
         const allowances = existing?.allowances ?? 0;
-        const deductions = existing?.deductions ?? 0;
+        const otherDeductions = R((existing?.deductions ?? 0) - (existing?.attendance_deductions ?? 0));
+        const deductions = R(otherDeductions + attendance.deductions);
         const basic = R(employee.rate * attendance.days);
         const net = R(basic + overtime + allowances - deductions);
         if (net < 0) bad(`${employee.name}'s deductions exceed the recalculated earnings.`);
@@ -259,6 +268,8 @@ export default function Payroll({ db, user, commit, ask }) {
             present_days: attendance.present,
             half_days: attendance.halfDays,
             basic_pay: basic,
+            deductions,
+            attendance_deductions: attendance.deductions,
             net_pay: net,
             updated_at: now(),
           };
@@ -276,7 +287,8 @@ export default function Payroll({ db, user, commit, ask }) {
             basic_pay: basic,
             overtime: 0,
             allowances: 0,
-            deductions: 0,
+            deductions,
+            attendance_deductions: attendance.deductions,
             net_pay: net,
             at: now(),
           });
@@ -402,7 +414,7 @@ export default function Payroll({ db, user, commit, ask }) {
           <form onSubmit={saveAttendance}>
             <Table
               className="attendance-table"
-              cols={[{ label: "Employee" }, { label: "Position" }, { label: "Daily rate", n: true }, { label: "Attendance" }]}
+              cols={[{ label: "Employee" }, { label: "Position" }, { label: "Daily rate", n: true }, { label: "Attendance" }, { label: "Deduction (₱)", n: true }]}
               rows={attendanceRoster.map((employee) => ({
                 key: employee.id,
                 cells: [
@@ -433,6 +445,21 @@ export default function Payroll({ db, user, commit, ask }) {
                     <option value="half_day">Half-day</option>
                     <option value="absent">Absent</option>
                   </select>,
+                  <input
+                    aria-label={`Attendance deduction for ${employee.name}`}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    disabled={!["present", "half_day"].includes(attendanceStatuses[String(employee.id)])}
+                    value={attendanceDeductions[String(employee.id)] ?? ""}
+                    onChange={(event) =>
+                      setAttendanceDeductions((previous) => ({
+                        ...previous,
+                        [String(employee.id)]: event.target.value,
+                      }))
+                    }
+                  />,
                 ],
               }))}
               empty="No active employees to mark."
@@ -559,7 +586,13 @@ export default function Payroll({ db, user, commit, ask }) {
         <FormDialog
           key={modal.row.id}
           title="Record payment"
-          info={<p className="mu">{`${modal.row.name} · ${displayPeriod(modal.row.period)} · balance ${P(modal.row.balance)}`}</p>}
+          info={
+            <div className="mu pay-dialog-summary">
+              <p>{`${modal.row.name} · ${displayPeriod(modal.row.period)}`}</p>
+              <p>{`Attendance deductions: ${P(modal.row.attendance_deductions ?? 0)} · Total deductions: ${P(modal.row.deductions)}`}</p>
+              <p>{`Balance to pay: ${P(modal.row.balance)}`}</p>
+            </div>
+          }
           okLabel="Record payment"
           fields={[
             { l: "Amount (₱)", n: "amount", t: "number", v: modal.row.balance, min: 0, step: "0.01" },

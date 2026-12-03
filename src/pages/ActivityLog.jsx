@@ -1,8 +1,112 @@
+import { useMemo, useState } from "react";
 import { Table } from "../lib/ui.jsx";
 
+const ACTION_GROUPS = {
+  Stock: ["STOCK_IN", "STOCK_OUT"],
+  Item: ["ITEM_ADD", "ITEM_EDIT", "ITEM_ARCHIVE", "ITEM_RESTORE"],
+  Payroll: ["PAYROLL_DELETE", "PAYROLL_PAID"],
+  Attendance: ["ATTENDANCE_SAVE"],
+  Employee: ["EMPLOYEE_ADD", "EMPLOYEE_EDIT"],
+  "Staff account": ["STAFF_ADD", "STAFF_EDIT"],
+  "Customer inquiries": ["INQUIRY_UPDATE"],
+  "Sign in / out": ["LOGIN", "LOGOUT"],
+  "Backup / restore": ["BACKUP_DOWNLOAD", "RESTORE"],
+  System: ["SEED"],
+};
+
+const ACTION_LABELS = {
+  STOCK_IN: "Stock In",
+  STOCK_OUT: "Stock Out",
+  ITEM_ADD: "Item Added",
+  ITEM_EDIT: "Item Edited",
+  ITEM_ARCHIVE: "Item Archived",
+  ITEM_RESTORE: "Item Restored",
+  PAYROLL_DELETE: "Payroll Deleted",
+  PAYROLL_PAID: "Payroll Payment",
+  ATTENDANCE_SAVE: "Attendance Saved",
+  EMPLOYEE_ADD: "Employee Added",
+  EMPLOYEE_EDIT: "Employee Edited",
+  STAFF_ADD: "Staff Account Added",
+  STAFF_EDIT: "Staff Account Edited",
+  INQUIRY_UPDATE: "Inquiry Updated",
+  LOGIN: "Sign In",
+  LOGOUT: "Sign Out",
+  BACKUP_DOWNLOAD: "Backup Downloaded",
+  RESTORE: "Backup Restored",
+  SEED: "Demo Data Reset",
+};
+
 export default function ActivityLog({ db }) {
+  const [search, setSearch] = useState("");
+  const [actionGroup, setActionGroup] = useState("");
+  const [specificAction, setSpecificAction] = useState("");
+  const [who, setWho] = useState("");
+  const groupActions = actionGroup ? ACTION_GROUPS[actionGroup] : [];
+  const userRoles = useMemo(
+    () => new Map((db.users || []).map((user) => [user.name, user.role])),
+    [db.users],
+  );
+  const activities = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return (db.act || []).filter(
+      (activity) =>
+        (!query || String(activity.detail || "").toLowerCase().includes(query)) &&
+        (!actionGroup || groupActions.includes(activity.action)) &&
+        (!specificAction || activity.action === specificAction) &&
+        (!who || userRoles.get(activity.user) === who),
+    );
+  }, [db.act, search, actionGroup, groupActions, specificAction, userRoles, who]);
+
   return (
     <>
+      <div className="bar activity-filter-bar">
+        <label className="fl g search-field">
+          Search details
+          <input
+            type="search"
+            placeholder="Search activity details"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        <div className="activity-action-filters">
+          <label className="fl activity-action-filter">
+            Action
+            <select
+              value={actionGroup}
+              onChange={(event) => {
+                setActionGroup(event.target.value);
+                setSpecificAction("");
+              }}
+            >
+              <option value="">All actions</option>
+              {Object.keys(ACTION_GROUPS).map((group) => (
+                <option key={group} value={group}>{group}</option>
+              ))}
+            </select>
+          </label>
+          <select
+            aria-label="Specific action"
+            className="activity-subaction-filter"
+            disabled={!actionGroup}
+            value={specificAction}
+            onChange={(event) => setSpecificAction(event.target.value)}
+          >
+            <option value="">All</option>
+            {groupActions.map((action) => (
+              <option key={action} value={action}>{ACTION_LABELS[action]}</option>
+            ))}
+          </select>
+        </div>
+        <label className="fl activity-who-filter">
+          Who
+          <select value={who} onChange={(event) => setWho(event.target.value)}>
+            <option value="">All users</option>
+            <option value="owner">Owner</option>
+            <option value="secretary">Secretary</option>
+          </select>
+        </label>
+      </div>
       <Table
         cols={[
           { label: "When" },
@@ -10,11 +114,11 @@ export default function ActivityLog({ db }) {
           { label: "Action" },
           { label: "Details" },
         ]}
-        rows={(db.act || []).map((activity, index) => ({
+        rows={activities.map((activity, index) => ({
           key: `${activity.at}-${index}`,
           cells: [activity.at, activity.user, <b>{activity.action}</b>, activity.detail],
         }))}
-        empty="No activity yet."
+        empty={search || actionGroup || specificAction || who ? "No activities match these filters." : "No activity yet."}
       />
     </>
   );

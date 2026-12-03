@@ -38,7 +38,6 @@ export default function Reports({ db }) {
         <div>
           <p className="page-eyebrow">Analytics</p>
           <h2>Inventory &amp; movement reports</h2>
-          <p>Track inventory value, stock activity, and items that need replenishment.</p>
         </div>
         <div className="report-period-note">
           <span>Showing</span>
