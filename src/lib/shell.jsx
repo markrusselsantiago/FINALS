@@ -3,6 +3,8 @@ import {
   ArrowLeftRight,
   ChartColumn,
   ClipboardList,
+  Eye,
+  EyeOff,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -85,6 +87,7 @@ const pageIcons = {
 
 function LoginForm() {
   const [message, setMessage] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const fails = useRef({});
 
   function submit(e) {
@@ -111,6 +114,7 @@ function LoginForm() {
     <div className="lw min-h-screen login-page">
       <div className="card w-full max-w-sm login-card">
         <header className="login-brand">
+          <Logo size={144} alt="Nick's logo" className="login-logo" />
           <h1>Nicks Inventory System</h1>
           <p>Aluminum &amp; Glass Fabrication</p>
         </header>
@@ -123,7 +127,18 @@ function LoginForm() {
             </label>
             <label className="fl">
               Password
-              <input name="password" type="password" />
+              <span className="login-password-field">
+                <input name="password" type={showPassword ? "text" : "password"} />
+                <button
+                  type="button"
+                  className="login-password-toggle"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <Eye aria-hidden="true" size={18} /> : <EyeOff aria-hidden="true" size={18} />}
+                </button>
+              </span>
             </label>
           </div>
           <p>
@@ -174,7 +189,7 @@ export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed,
     <div className="gai sidebar-scope">
       <aside className={`side${menuOpen ? " open" : ""}${collapsed ? " collapsed" : ""}`} id="side">
         <div className="side-head">
-          <a className="brand" href="#/dashboard">
+          <a className="brand" href="#/dashboard" aria-label={CO.name} title={collapsed ? CO.name : undefined}>
             <Logo size={36} />
             <span className="brand-copy">
               <span className="brand-label">{CO.name}</span>

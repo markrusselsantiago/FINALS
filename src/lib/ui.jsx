@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export function Logo({ size = 30 }) {
+export function Logo({ size = 30, alt = "", className = "" }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 30 30" aria-hidden="true">
-      <rect width="30" height="30" rx="6" fill="#0e6ba8" />
-      <path d="M7 7h16v16H7zM15 7v16M7 15h16" stroke="#fff" fill="none" strokeWidth="2" />
-    </svg>
+    <img
+      className={`brand-logo ${className}`.trim()}
+      src="/nicks-logo.png"
+      width={size}
+      height={size}
+      alt={alt}
+    />
   );
 }
 

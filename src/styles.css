@@ -51,10 +51,16 @@
     height: 100vh; overflow: auto; background: #10283d; padding: 1.125rem 0.875rem; color: #fff;
     transition: transform 180ms ease;
   }
-  .gai .side .brand { min-width: 0; gap: 0.75rem; padding: 0.25rem 0.375rem; }
-  .gai .brand-copy { display: grid; min-width: 0; gap: 0.125rem; }
-  .gai .brand-label { overflow: hidden; font-size: 0.875rem; line-height: 1.25; text-overflow: ellipsis; }
-  .gai .brand-caption { color: #9fb6c9; font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.025em; }
+  .gai .brand-logo { display: block; flex: 0 0 auto; object-fit: contain; }
+  .gai .side .brand {
+    display: flex; width: 100%; min-width: 0; align-items: center; gap: 0.625rem;
+    border-radius: 0.625rem; padding: 0.375rem; color: inherit; text-decoration: none;
+  }
+  .gai .side .brand:hover { background: rgba(255, 255, 255, 0.08); }
+  .gai .side .brand:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+  .gai .brand-copy { display: grid; min-width: 0; flex: 1 1 auto; gap: 0.125rem; }
+  .gai .brand-label { overflow: hidden; font-size: 0.8125rem; font-weight: 700; line-height: 1.2; }
+  .gai .brand-caption { color: #9fb6c9; font-size: 0.625rem; font-weight: 500; line-height: 1.2; letter-spacing: 0.025em; white-space: nowrap; }
   .gai .nl { margin: 0.75rem 0.625rem 0.375rem; color: #9fb6c9; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
   .gai .side nav a { display: flex; align-items: center; gap: 0.75rem; min-height: 42px; margin: 0.125rem 0; border: 1px solid transparent; border-radius: 0.625rem; padding: 0.5rem 0.625rem; color: #cfe3f5; font-size: 0.875rem; font-weight: 500; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
   .gai .side nav a[aria-current] { border-color: rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.12); color: #fff; }
@@ -69,8 +75,18 @@
   .gai .login-page { background: #0f172a; padding: 1.5rem; }
   .gai .login-card { border-radius: 1rem; padding: 2rem; }
   .gai .login-brand { margin: 0 0 1.25rem; text-align: center; }
+  .gai .login-logo { width: 88px; height: auto; margin: 0 auto 0.75rem; }
   .gai .login-brand h1 { margin: 0; color: #1e293b; font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
   .gai .login-brand p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.875rem; }
+  .gai .login-password-field { position: relative; display: block; }
+  .gai .login-password-field input { padding-right: 2.75rem; }
+  .gai .login-password-toggle {
+    position: absolute; top: 50%; right: 0.5rem; display: grid; width: 2rem; height: 2rem;
+    min-height: 0; place-items: center; transform: translateY(-50%); border: 0;
+    border-radius: 0.375rem; background: transparent; padding: 0; color: var(--mu); cursor: pointer;
+  }
+  .gai .login-password-toggle:hover { background: var(--bg); color: var(--tx); }
+  .gai .login-password-toggle:focus-visible { outline: 2px solid var(--pr); outline-offset: 1px; }
   .gai .po { display: none; }
 
   @media (max-width: 767px) {
@@ -174,6 +190,16 @@
   .gai .report-action-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .gai .reports-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: stretch; margin: 0; }
   .gai .reports-grid .report-panel { min-width: 0; }
+  .gai table.transactions-range-table th:nth-child(1) { width: 18%; }
+  .gai table.transactions-range-table th:nth-child(2) { width: 6%; }
+  .gai table.transactions-range-table th:nth-child(3) { width: 9%; }
+  .gai table.transactions-range-table th:nth-child(4) { width: 20%; }
+  .gai table.transactions-range-table th:nth-child(5) { width: 5%; }
+  .gai table.transactions-range-table th:nth-child(6) { width: 7%; }
+  .gai table.transactions-range-table th:nth-child(7) { width: 10%; }
+  .gai table.transactions-range-table th:nth-child(8) { width: 12%; }
+  .gai table.transactions-range-table th:nth-child(9) { width: 7%; }
+  .gai table.transactions-range-table th:nth-child(10) { width: 6%; }
   .gai .chart-legend { display: flex; flex-wrap: wrap; gap: 0.75rem; color: var(--mu); font-size: 0.6875rem; }
   .gai .chart-legend > span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
   .gai .legend-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; }
@@ -223,16 +249,16 @@
     border-color: var(--pr); outline: 2px solid color-mix(in srgb, var(--pr) 22%, transparent); outline-offset: 1px;
   }
   .gai table.attendance-table { width: 100%; min-width: 0; table-layout: fixed; }
-  .gai table.attendance-table th:nth-child(1) { width: 30%; }
-  .gai table.attendance-table th:nth-child(2) { width: 16%; }
-  .gai table.attendance-table th:nth-child(3) { width: 17%; }
-  .gai table.attendance-table th:nth-child(4) { width: 19%; }
+  .gai table.attendance-table th:nth-child(1) { width: 12%; }
+  .gai table.attendance-table th:nth-child(2) { width: 21%; }
+  .gai table.attendance-table th:nth-child(3) { width: 16%; }
+  .gai table.attendance-table th:nth-child(4) { width: 17%; }
   .gai table.attendance-table th:nth-child(5) { width: 18%; }
+  .gai table.attendance-table th:nth-child(6) { width: 16%; }
   .gai table.attendance-table th,
   .gai table.attendance-table td { padding: 0.45rem 0.35rem; vertical-align: middle; font-size: 0.75rem; }
   .gai table.attendance-table select,
   .gai table.attendance-table input { width: 100%; min-width: 0; min-height: 34px; padding: 0.35rem; font-size: 0.75rem; }
-  .gai .attendance-employee-id { display: block; margin-top: 0.125rem; font-size: 0.75rem; }
   .gai .attendance-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.75rem; }
   .gai table.payroll-table { width: 100%; min-width: 0; table-layout: fixed; }
   .gai table.payroll-table th:nth-child(1) { width: 24%; }
@@ -297,12 +323,13 @@
     .gai .attendance-heading { flex-direction: column; }
     .gai .attendance-date { width: 100%; }
     .gai .attendance-actions { align-items: stretch; flex-direction: column; }
-    .gai table.attendance-table th:nth-child(2),
-    .gai table.attendance-table td:nth-child(2) { display: none; }
-    .gai table.attendance-table th:nth-child(1) { width: 34%; }
-    .gai table.attendance-table th:nth-child(3) { width: 20%; }
-    .gai table.attendance-table th:nth-child(4),
-    .gai table.attendance-table th:nth-child(5) { width: 23%; }
+    .gai table.attendance-table th:nth-child(3),
+    .gai table.attendance-table td:nth-child(3) { display: none; }
+    .gai table.attendance-table th:nth-child(1) { width: 14%; }
+    .gai table.attendance-table th:nth-child(2) { width: 28%; }
+    .gai table.attendance-table th:nth-child(4) { width: 17%; }
+    .gai table.attendance-table th:nth-child(5),
+    .gai table.attendance-table th:nth-child(6) { width: 20.5%; }
     .gai table.attendance-table th,
     .gai table.attendance-table td { padding: 0.3rem 0.2rem; font-size: 0.6875rem; }
     .gai table.attendance-table select,
@@ -333,7 +360,7 @@
   .gai .quick { margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .gai .card { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 1.25rem; box-shadow: var(--sh); }
   .gai .card > h2:first-child { margin-top: 0; }
-  .gai .tw { margin-bottom: 1.25rem; overflow: auto; border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); box-shadow: var(--sh); }
+  .gai .tw { margin-bottom: 1.25rem; overflow: hidden; border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); box-shadow: var(--sh); }
   .gai .bar { margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.875rem; }
   .gai .bar.inventory-filter-bar {
     flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem;
@@ -356,10 +383,9 @@
   .gai .account-tools { justify-content: flex-end; flex: 0 0 auto; margin: 0 0 1rem; }
   .gai .account-list-heading { display: flex; align-items: center; justify-content: space-between; margin: 1.25rem 0 0.5rem; }
   .gai .account-list-heading h3 { margin: 0 0 0.25rem; }
-  .gai .account-permissions { display: flex; flex-wrap: wrap; gap: 0.3rem; min-width: 11rem; }
+  .gai .account-permissions { display: flex; flex-wrap: nowrap; gap: 0.3rem; min-width: 0; overflow: hidden; }
   .gai .account-section .tw { margin-bottom: 0; }
   .gai .account-section th { white-space: nowrap; }
-  .gai table.account-table { min-width: 790px; }
   .gai table.account-table th:nth-child(1) { width: 17%; }
   .gai table.account-table th:nth-child(2) { width: 21%; }
   .gai table.account-table th:nth-child(3) { width: 11%; }
@@ -367,7 +393,6 @@
   .gai table.account-table th:nth-child(5) { width: 11%; }
   .gai table.account-table th:nth-child(6) { width: 11%; }
   .gai table.account-table td { vertical-align: middle; }
-  .gai table.employee-table { min-width: 720px; }
   .gai table.employee-table th:nth-child(1) { width: 9%; }
   .gai table.employee-table th:nth-child(2) { width: 21%; }
   .gai table.employee-table th:nth-child(3) { width: 17%; }
@@ -377,7 +402,25 @@
   .gai table.employee-table th:nth-child(7) { width: 13%; }
   .gai table.employee-table th,
   .gai table.employee-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
-  .gai table.employee-table td:nth-child(3) { overflow-wrap: anywhere; }
+  .gai table.activity-log-table th:nth-child(1) { width: 22%; }
+  .gai table.activity-log-table th:nth-child(2) { width: 12%; }
+  .gai table.activity-log-table th:nth-child(3) { width: 23%; }
+  .gai table.activity-log-table th:nth-child(4) { width: 43%; }
+  .gai table.activity-log-table td:nth-child(4) > span {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .gai table.inventory-table th:nth-child(1) { width: 10%; }
+  .gai table.inventory-table th:nth-child(2) { width: 14%; }
+  .gai table.inventory-table th:nth-child(3) { width: 19%; }
+  .gai table.inventory-table th:nth-child(4) { width: 11%; }
+  .gai table.inventory-table th:nth-child(5) { width: 6%; }
+  .gai table.inventory-table th:nth-child(6) { width: 7%; }
+  .gai table.inventory-table th:nth-child(7) { width: 8%; }
+  .gai table.inventory-table th:nth-child(8) { width: 9%; }
+  .gai table.inventory-table th:nth-child(9) { width: 9%; }
+  .gai table.inventory-table th:nth-child(10) { width: 7%; }
+  .gai table.inventory-table td > .row { flex-direction: column; min-width: 0; }
+  .gai table.inventory-table td > .row .btn { width: 100%; min-width: 0; padding: 0.2rem !important; }
   .gai table.movement-history-table { width: 100%; min-width: 0; table-layout: fixed; }
   .gai table.movement-history-table th,
   .gai table.movement-history-table td {
@@ -446,9 +489,16 @@
     .gai .activity-action-filters { grid-column: 1; }
     .gai .activity-who-filter { grid-column: 2; }
   }
-  .gai table.inquiries-table { min-width: 760px; }
+  .gai table.inquiries-table th:nth-child(1) { width: 17%; }
+  .gai table.inquiries-table th:nth-child(2) { width: 14%; }
+  .gai table.inquiries-table th:nth-child(3) { width: 14%; }
+  .gai table.inquiries-table th:nth-child(4) { width: 28%; }
+  .gai table.inquiries-table th:nth-child(5) { width: 10%; }
+  .gai table.inquiries-table th:nth-child(6) { width: 10%; }
+  .gai table.inquiries-table th:nth-child(7) { width: 7%; }
   .gai table.inquiries-table td { vertical-align: top; }
-  .gai .inquiry-message-preview { margin: 0.25rem 0 0; color: var(--mu); white-space: pre-wrap; }
+  .gai table.inquiries-table td > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gai .inquiry-message-preview { display: inline; margin: 0 0 0 0.25rem; color: var(--mu); white-space: nowrap; }
   .gai .inquiry-error-page { width: min(36rem, calc(100% - 2rem)); margin: 2.5rem auto; }
   .gai .inquiry-error-page h1 { margin-top: 0; }
   .gai .inquiry-error-page .btn { margin-top: 0.5rem; }
@@ -491,6 +541,23 @@
   .gai table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
   .gai th, .gai td { border-bottom: 1px solid var(--bd); padding: 0.75rem; text-align: left; vertical-align: middle; }
   .gai th { background: var(--bg); color: var(--mu); font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; }
+  .gai .tw > table { width: 100%; min-width: 0; table-layout: fixed; }
+  .gai .tw > table th,
+  .gai .tw > table td {
+    overflow: hidden;
+    padding: 0.5rem 0.35rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gai .tw > table td > * { max-width: 100%; }
+  .gai .tw > table td > .row { min-width: 0; overflow: hidden; }
+  .gai .tw > table td > .row .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gai .tw > table td > input,
+  .gai .tw > table td > select { width: 100%; min-width: 0; }
+  @media (max-width: 640px) {
+    .gai .tw > table th,
+    .gai .tw > table td { padding: 0.3rem 0.15rem; font-size: 0.6875rem; }
+  }
   .gai tbody tr:last-child td { border-bottom: 0; }
   .gai th.n, .gai td.n { text-align: right !important; }
   .gai .nw { white-space: nowrap; }
@@ -528,7 +595,7 @@
     .gai .side.collapsed .who-name, .gai .side.collapsed .who-role,
     .gai .side.collapsed .logout-label { display: none; }
     .gai .side.collapsed .side-head { flex-direction: column; }
-    .gai .side.collapsed .brand { justify-content: center; padding: 0.25rem 0; }
+    .gai .side.collapsed .brand { display: none; }
     .gai .side.collapsed nav a { justify-content: center; padding: 0.5rem 0.25rem; }
     .gai .side.collapsed .who { justify-items: center; }
     .gai .side.collapsed .logout-btn { justify-content: center; padding: 0.25rem !important; }

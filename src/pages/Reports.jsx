@@ -214,6 +214,7 @@ export default function Reports({ db }) {
           <span className="panel-count">{T.length.toLocaleString()} records</span>
         </div>
         <Table
+          className="transactions-range-table"
           cols={[
             { label: "Date" }, { label: "Type" }, { label: "Code" }, { label: "Item" },
             { label: "Qty", n: true }, { label: "Unit" }, { label: "Value", n: true },

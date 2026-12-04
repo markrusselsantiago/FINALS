@@ -92,6 +92,13 @@ function validDate(value) {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
+function employeeDisplayName(employee) {
+  const parts = String(employee?.name ?? "").trim().split(/\s+/).filter(Boolean);
+  return [employee?.first_name ?? parts[0], employee?.last_name ?? (parts.length > 1 ? parts[parts.length - 1] : "")]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function AttendanceHistoryDialog({ employee, records, onClose }) {
   const ref = useRef(null);
   const history = records
@@ -414,10 +421,11 @@ export default function Payroll({ db, user, commit, ask }) {
           <form onSubmit={saveAttendance}>
             <Table
               className="attendance-table"
-              cols={[{ label: "Employee" }, { label: "Position" }, { label: "Daily rate", n: true }, { label: "Attendance" }, { label: "Deduction (₱)", n: true }]}
+              cols={[{ label: "Employee ID" }, { label: "Employee" }, { label: "Position" }, { label: "Daily rate", n: true }, { label: "Attendance" }, { label: "Deduction (₱)", n: true }]}
               rows={attendanceRoster.map((employee) => ({
                 key: employee.id,
                 cells: [
+                  employee.emp_no,
                   <>
                     <button
                       type="button"
@@ -425,7 +433,6 @@ export default function Payroll({ db, user, commit, ask }) {
                       onClick={() => setAttendanceEmployee(employee)}
                     >
                       {employee.name}
-                      <span className="mu attendance-employee-id">{employee.emp_no}</span>
                     </button>
                   </>,
                   employee.position,
@@ -546,8 +553,7 @@ export default function Payroll({ db, user, commit, ask }) {
                   style={{ color: "#000" }}
                   onClick={() => setAttendanceEmployee(db.emps.find((employee) => employee.id === r.employee_id))}
                 >
-                  {r.name}
-                  <span className="mu attendance-employee-id" style={{ color: "#000" }}>{r.emp_no}</span>
+                  {employeeDisplayName(r)}
                 </button>{" "}
               </>,
               r.days_worked == null ? "—" : Q(r.days_worked),

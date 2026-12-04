@@ -36,6 +36,32 @@ const ACTION_LABELS = {
   SEED: "Demo Data Reset",
 };
 
+function shortActivityDetail(activity) {
+  const detail = String(activity.detail ?? "").trim();
+
+  if (activity.action === "PAYROLL_PAID") {
+    const match = /^(\S+)\s+(.+?)\s+amount\s+(.+)$/.exec(detail);
+    if (match) {
+      const period = match[2]
+        .replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/g, (month) => month.slice(0, 3))
+        .replace(/, \d{4}$/, "");
+      return `${match[1]} · ${period} · ${match[3]}`;
+    }
+  }
+
+  if (activity.action === "ATTENDANCE_SAVE") {
+    const match = /^(\d{4}-\d{2}-\d{2}) \((\d+) employees;/.exec(detail);
+    if (match) return `${match[1]} · ${match[2]} Employees`;
+  }
+
+  if (activity.action === "EMPLOYEE_EDIT") {
+    const match = /^(\S+)\s+(.+?) \(pay details updated\)$/.exec(detail);
+    if (match) return `${match[1]} · ${match[2]}`;
+  }
+
+  return detail.length > 40 ? `${detail.slice(0, 37).trimEnd()}...` : detail;
+}
+
 export default function ActivityLog({ db }) {
   const [search, setSearch] = useState("");
   const [actionGroup, setActionGroup] = useState("");
@@ -108,6 +134,7 @@ export default function ActivityLog({ db }) {
         </label>
       </div>
       <Table
+        className="activity-log-table"
         cols={[
           { label: "When" },
           { label: "Who" },
@@ -116,7 +143,12 @@ export default function ActivityLog({ db }) {
         ]}
         rows={activities.map((activity, index) => ({
           key: `${activity.at}-${index}`,
-          cells: [activity.at, activity.user, <b>{activity.action}</b>, activity.detail],
+          cells: [
+            activity.at,
+            activity.user,
+            <b>{activity.action}</b>,
+            <span title={activity.detail}>{shortActivityDetail(activity)}</span>,
+          ],
         }))}
         empty={search || actionGroup || specificAction || who ? "No activities match these filters." : "No activity yet."}
       />

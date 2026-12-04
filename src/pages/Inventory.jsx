@@ -390,6 +390,7 @@ export default function Inventory({ db, user, commit, ask }) {
       </div>
 
       <Table
+        className="inventory-table"
         cols={[
           { label: "Code", nowrap: true, onSort: () => sortBy("code") },
           { label: "Item", onSort: () => sortBy("name") },
