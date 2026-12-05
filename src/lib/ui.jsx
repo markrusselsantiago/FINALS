@@ -4,7 +4,7 @@ export function Logo({ size = 30, alt = "", className = "" }) {
   return (
     <img
       className={`brand-logo ${className}`.trim()}
-      src="/nicks-logo.png"
+      src={`${import.meta.env.BASE_URL}nicks-logo.png`}
       width={size}
       height={size}
       alt={alt}
