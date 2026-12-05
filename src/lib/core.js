@@ -116,7 +116,10 @@ export function str(value, label, max = 200, required = 1) {
 }
 
 export function num(value, label, min = 0, required = 1) {
-  if ((value === "" || value == null) && !required) return 0;
+  if (value === "" || value == null) {
+    if (!required) return 0;
+    bad(label + " is required.");
+  }
   const n = Number(value);
   if (!Number.isFinite(n)) bad(label + " must be a number.");
   if (n < min) bad(label + " cannot be less than " + min + ".");

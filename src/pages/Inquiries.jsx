@@ -314,7 +314,6 @@ export default function Inquiries() {
                   inquiry.contact,
                   <div>
                     <b>{inquiry.subject}</b>
-                    <p className="mu inquiry-message-preview">{inquiry.message}</p>
                   </div>,
                   <Badge>{inquiry.kind === "quotation" ? "Quotation" : "Inquiry"}</Badge>,
                   <Badge k={statusStyle(inquiry.status)}>{inquiry.status}</Badge>,

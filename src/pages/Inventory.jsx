@@ -149,7 +149,7 @@ export default function Inventory({ db, user, commit, ask }) {
       return;
     }
 
-    const quantity = num(o.quantity, "Stock quantity", 0, 0);
+    const quantity = num(o.quantity, "Stock quantity");
     const supplier = str(o.supplier, "Supplier / Source", 120);
     const code = nextItemCode(db.items, f.category);
     const item = {
@@ -317,9 +317,9 @@ export default function Inventory({ db, user, commit, ask }) {
         o: UNITS.map((unit) => [unit, unitLabel(unit)]),
         v: it?.unit ?? DEFAULT_UNIT_BY_CATEGORY[categoryValue],
       },
-      ...(it ? [] : [{ l: "Stock quantity", n: "quantity", t: "number", v: "", step: "any" }]),
+      ...(it ? [] : [{ l: "Stock quantity *", n: "quantity", t: "number", v: "", step: "any", required: true }]),
       ...(it ? [] : [{ l: "Supplier / Source *", n: "supplier", v: "", required: true }]),
-      { l: "Cost price", n: "cost_price", t: "number", v: it?.cost_price ?? "", step: "0.01" },
+      { l: "Cost price *", n: "cost_price", t: "number", v: it?.cost_price ?? "", step: "0.01", required: true },
     ];
   };
 
@@ -415,15 +415,17 @@ export default function Inventory({ db, user, commit, ask }) {
             <b>{Q(i.quantity)}</b>,
             PWhole(i.cost_price),
             PWhole(i.quantity * i.cost_price),
-            i.archived ? (
-              <Badge>Archived</Badge>
-            ) : i.quantity <= 0 ? (
-              <Badge k="d">Out of stock</Badge>
-            ) : i.quantity <= minStockLevel(i) ? (
-              <Badge k="w">Low stock</Badge>
-            ) : (
-              <Badge k="ok">OK</Badge>
-            ),
+            <div className="inventory-status">
+              {i.archived ? (
+                <Badge>Archived</Badge>
+              ) : i.quantity <= 0 ? (
+                <Badge k="d">Out of stock</Badge>
+              ) : i.quantity <= minStockLevel(i) ? (
+                <Badge k="w">Low stock</Badge>
+              ) : (
+                <Badge k="ok">OK</Badge>
+              )}
+            </div>,
             <div className="row">
               <button
                 className="btn s sm"
