@@ -419,15 +419,6 @@
   .gai table.inventory-table th:nth-child(8) { width: 9%; }
   .gai table.inventory-table th:nth-child(9) { width: 9%; }
   .gai table.inventory-table th:nth-child(10) { width: 7%; }
-  .gai table.inventory-table th:nth-child(9) { text-align: center; }
-  .gai table.inventory-table td:nth-child(9) { vertical-align: middle; }
-  .gai table.inventory-table .inventory-status {
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    align-items: center;
-    justify-content: center;
-  }
   .gai table.inventory-table td > .row { flex-direction: column; min-width: 0; }
   .gai table.inventory-table td > .row .btn { width: 100%; min-width: 0; padding: 0.2rem !important; }
   .gai table.movement-history-table { width: 100%; min-width: 0; table-layout: fixed; }
@@ -548,7 +539,7 @@
   /* tables */
   .gai table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
   .gai th, .gai td { border-bottom: 1px solid var(--bd); padding: 0.75rem; text-align: left; vertical-align: middle; }
-  .gai th { background: var(--bg); color: var(--mu); font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; }
+  .gai th { background: #123f5c; color: #fff; font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; }
   .gai .tw > table { width: 100%; min-width: 0; table-layout: fixed; }
   .gai .tw > table th,
   .gai .tw > table td {
@@ -567,7 +558,7 @@
     .gai .tw > table td { padding: 0.3rem 0.15rem; font-size: 0.6875rem; }
   }
   .gai tbody tr:last-child td { border-bottom: 0; }
-  .gai th.n, .gai td.n { text-align: right !important; }
+  .gai th.n, .gai td.n { text-align: left !important; }
   .gai .nw { white-space: nowrap; }
   .gai th.so { cursor: pointer; }
   .gai tr.dim { opacity: 0.55; }

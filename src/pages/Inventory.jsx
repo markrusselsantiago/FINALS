@@ -415,17 +415,15 @@ export default function Inventory({ db, user, commit, ask }) {
             <b>{Q(i.quantity)}</b>,
             PWhole(i.cost_price),
             PWhole(i.quantity * i.cost_price),
-            <div className="inventory-status">
-              {i.archived ? (
-                <Badge>Archived</Badge>
-              ) : i.quantity <= 0 ? (
-                <Badge k="d">Out of stock</Badge>
-              ) : i.quantity <= minStockLevel(i) ? (
-                <Badge k="w">Low stock</Badge>
-              ) : (
-                <Badge k="ok">OK</Badge>
-              )}
-            </div>,
+            i.archived ? (
+              <Badge>Archived</Badge>
+            ) : i.quantity <= 0 ? (
+              <Badge k="d">Out of stock</Badge>
+            ) : i.quantity <= minStockLevel(i) ? (
+              <Badge k="w">Low stock</Badge>
+            ) : (
+              <Badge k="ok">OK</Badge>
+            ),
             <div className="row">
               <button
                 className="btn s sm"
