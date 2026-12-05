@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
+import EmployeeAttendanceDialog from "../lib/EmployeeAttendanceDialog.jsx";
 import {
   BK, PERMS, P, SESSION_MS, bad, download, hash, nid, num, seed, str, today, withLog,
 } from "../lib/core.js";
@@ -46,12 +47,12 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
             <input name="first_name" defaultValue={nameParts.firstName} required maxLength={60} />
           </label>
           <label className="fl">
-            Address
-            <input name="address" defaultValue={employee?.address ?? ""} maxLength={240} />
-          </label>
-          <label className="fl">
             Last name *
             <input name="last_name" defaultValue={nameParts.lastName} required maxLength={60} />
+          </label>
+          <label className="fl">
+            Address
+            <input name="address" defaultValue={employee?.address ?? ""} maxLength={240} />
           </label>
           <label className="fl">
             Contact number *
@@ -123,6 +124,39 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
   );
 }
 
+function EmployeeInfoDialog({ employee, onClose, onEdit }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+
+  return (
+    <dialog ref={ref} className="employee-info-dialog" onClose={onClose}>
+      <div className="employee-info-heading">
+        <div>
+          <h2>{employee.name}</h2>
+          <p className="mu">{employee.emp_no} · {employee.position}</p>
+        </div>
+        <button type="button" className="btn s sm" onClick={onClose}>Close</button>
+      </div>
+      <dl className="employee-info-grid">
+        <div><dt>Employee ID</dt><dd>{employee.emp_no || "—"}</dd></div>
+        <div><dt>Full name</dt><dd>{employee.name || "—"}</dd></div>
+        <div><dt>Address</dt><dd>{employee.address || "—"}</dd></div>
+        <div><dt>Contact number</dt><dd>{employee.contact || "—"}</dd></div>
+        <div><dt>Position</dt><dd>{employee.position || "—"}</dd></div>
+        <div><dt>Status</dt><dd><Badge k={BK[employee.status]}>{employee.status || "—"}</Badge></dd></div>
+        <div><dt>Daily rate</dt><dd>{P(employee.rate)}</dd></div>
+      </dl>
+      <div className="act">
+        <button type="button" className="btn s" onClick={onClose}>Close</button>
+        <button type="button" className="btn" onClick={() => onEdit(employee)}>Edit</button>
+      </div>
+    </dialog>
+  );
+}
+
 function nextEmployeeId(employees) {
   const highest = employees.reduce((max, employee) => {
     const match = /^E-(\d+)$/i.exec(String(employee.emp_no ?? ""));
@@ -141,6 +175,8 @@ function employeeNameParts(employee) {
 
 export default function Staff({ db, user, commit, ask }) {
   const [modal, setModal] = useState(null); // { kind: "acct" | "emp", row }
+  const [attendanceEmployee, setAttendanceEmployee] = useState(null);
+  const [infoEmployee, setInfoEmployee] = useState(null);
 
   function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
@@ -370,13 +406,19 @@ export default function Staff({ db, user, commit, ask }) {
           cls: e.status === "Inactive" ? "dim" : undefined,
           cells: [
             e.emp_no,
-            e.name,
+            <button
+              type="button"
+              className="attendance-employee-link"
+              onClick={() => setAttendanceEmployee(e)}
+            >
+              {e.name}
+            </button>,
             e.contact,
             e.position,
             <Badge k={BK[e.status]}>{e.status}</Badge>,
             P(e.rate),
-            <button className="btn s sm" onClick={() => setModal({ kind: "emp", row: e })}>
-              Edit
+            <button type="button" className="btn s sm" onClick={() => setInfoEmployee(e)}>
+              Info
             </button>,
           ],
         }))}
@@ -398,6 +440,23 @@ export default function Staff({ db, user, commit, ask }) {
           employee={modal.row}
           onSubmit={(o) => saveEmployee(modal.row, o)}
           onClose={() => setModal(null)}
+        />
+      )}
+      {infoEmployee && (
+        <EmployeeInfoDialog
+          employee={infoEmployee}
+          onClose={() => setInfoEmployee(null)}
+          onEdit={(employee) => {
+            setInfoEmployee(null);
+            setModal({ kind: "emp", row: employee });
+          }}
+        />
+      )}
+      {attendanceEmployee && (
+        <EmployeeAttendanceDialog
+          employee={attendanceEmployee}
+          records={Array.isArray(db.attendance) ? db.attendance : []}
+          onClose={() => setAttendanceEmployee(null)}
         />
       )}
     </>
