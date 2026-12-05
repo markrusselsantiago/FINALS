@@ -46,8 +46,8 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
             <input name="first_name" defaultValue={nameParts.firstName} required maxLength={60} />
           </label>
           <label className="fl">
-            Middle name
-            <input name="middle_name" defaultValue={nameParts.middleName} maxLength={60} />
+            Address
+            <input name="address" defaultValue={employee?.address ?? ""} maxLength={240} />
           </label>
           <label className="fl">
             Last name *
@@ -135,7 +135,6 @@ function employeeNameParts(employee) {
   const parts = String(employee?.name ?? "").trim().split(/\s+/).filter(Boolean);
   return {
     firstName: employee?.first_name ?? parts[0] ?? "",
-    middleName: employee?.middle_name ?? (parts.length > 2 ? parts.slice(1, -1).join(" ") : ""),
     lastName: employee?.last_name ?? (parts.length > 1 ? parts[parts.length - 1] : ""),
   };
 }
@@ -175,14 +174,13 @@ export default function Staff({ db, user, commit, ask }) {
 
   function saveEmployee(x, o) {
     const firstName = str(o.first_name, "First name", 60);
-    const middleName = str(o.middle_name, "Middle name", 60, 0);
     const lastName = str(o.last_name, "Last name", 60);
     const f = {
       emp_no: x?.emp_no ?? nextEmployeeId(db.emps),
       first_name: firstName,
-      middle_name: middleName,
       last_name: lastName,
-      name: [firstName, middleName, lastName].filter(Boolean).join(" "),
+      name: [firstName, lastName].join(" "),
+      address: str(o.address, "Address", 240, 0),
       contact: str(o.contact, "Contact number", 30),
       position: str(o.position, "Position", 100),
       status: o.status,

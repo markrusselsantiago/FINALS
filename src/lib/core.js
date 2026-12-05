@@ -70,9 +70,14 @@ const ITEM_CODE_PREFIX = {
   Others: "OTH",
 };
 
-export const P = (n) =>
-  "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const PCompact = (n) => P(n).replace(/\.00$/, "");
+export const P = (n) => {
+  const amount = Number(n || 0).toLocaleString("en-PH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return "₱" + amount.replace(/\.00$/, "");
+};
+export const PCompact = P;
 export const PWhole = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 0 });
 export const Q = (n) => Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 4 });
 export const unitLabel = (unit) => {

@@ -457,7 +457,7 @@ export default function Payroll({ db, user, commit, ask }) {
                     type="number"
                     min="0"
                     step="0.01"
-                    placeholder="0.00"
+                    placeholder="0"
                     disabled={!["present", "half_day"].includes(attendanceStatuses[String(employee.id)])}
                     value={attendanceDeductions[String(employee.id)] ?? ""}
                     onChange={(event) =>
