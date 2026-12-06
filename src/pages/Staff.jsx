@@ -178,6 +178,7 @@ export default function Staff({ db, user, commit, ask }) {
   const [attendanceEmployee, setAttendanceEmployee] = useState(null);
   const [infoEmployee, setInfoEmployee] = useState(null);
   const [employeeStatusFilter, setEmployeeStatusFilter] = useState("Active");
+  const [accountStatusFilter, setAccountStatusFilter] = useState("Active");
 
   function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
@@ -343,6 +344,9 @@ export default function Staff({ db, user, commit, ask }) {
 
   const accounts = db.users.filter((x) => x.role === "owner" || x.role === "secretary");
   const secretaryAccounts = accounts.filter((x) => x.role === "secretary");
+  const filteredAccounts = accounts.filter((account) =>
+    accountStatusFilter === "Active" ? Boolean(account.active) : !account.active,
+  );
   const accountsWithAccess = secretaryAccounts.filter(
     (x) => Array.isArray(x.perms) && x.perms.length > 0,
   ).length;
@@ -376,18 +380,32 @@ export default function Staff({ db, user, commit, ask }) {
         <div className="account-list-heading">
           <div>
             <h3>System Account List</h3>
-            <span className="mu">{accounts.length} total accounts</span>
+            <span className="mu">
+              {filteredAccounts.length} {accountStatusFilter.toLowerCase()} of {accounts.length} total accounts
+            </span>
           </div>
+          <label className="fl">
+            Account status
+            <select
+              aria-label="Filter accounts by status"
+              value={accountStatusFilter}
+              onChange={(event) => setAccountStatusFilter(event.target.value)}
+            >
+              <option value="Active">Active</option>
+              <option value="Disabled">Disabled</option>
+            </select>
+          </label>
         </div>
         <Table
           className="account-table"
           cols={[{ label: "Name" }, { label: "Email" }, { label: "Role" }, { label: "Module access" }, { label: "Status" }, { label: "" }]}
-          rows={accounts.map((x) => {
+          rows={filteredAccounts.map((x) => {
             const permissions = (Array.isArray(x.perms) ? x.perms : [])
               .map((permission) => PERMS[permission])
               .filter(Boolean);
             return {
               key: x.id,
+              cls: x.active ? undefined : "dim",
               cells: [
                 <strong>{x.name}</strong>,
                 x.email,
