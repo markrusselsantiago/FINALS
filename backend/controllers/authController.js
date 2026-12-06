@@ -3,6 +3,7 @@ import {
   createSessionToken,
   hashPassword,
   sessionLifetimeMs,
+  spendPasswordCheckTime,
   verifyAndUpgradePassword,
 } from "../services/authService.js";
 
@@ -39,6 +40,7 @@ export async function login(request, response, next) {
     );
     const account = rows[0];
     if (!account || !account.is_active || (account.role === "secretary" && account.employee_status === "Inactive")) {
+      await spendPasswordCheckTime(password);
       return response.status(401).json({ error: "Incorrect email or password." });
     }
 

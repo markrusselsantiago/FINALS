@@ -18,6 +18,22 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port.");
 }
 
+if (process.env.TRUST_PROXY) {
+  // e.g. TRUST_PROXY=1 when the API runs behind one reverse proxy, so rate limiting sees real client IPs.
+  const hops = Number(process.env.TRUST_PROXY);
+  app.set("trust proxy", Number.isInteger(hops) ? hops : process.env.TRUST_PROXY);
+}
+app.disable("x-powered-by");
+app.use((_request, response, next) => {
+  response.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+  });
+  next();
+});
+
 app.use(
   cors({
     origin(origin, callback) {

@@ -22,6 +22,13 @@ export async function hashPassword(value) {
   return bcrypt.hash(value, 12);
 }
 
+// Pre-computed hash used to spend the same time on unknown accounts as on real ones.
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 12);
+
+export async function spendPasswordCheckTime(value) {
+  await bcrypt.compare(value, DUMMY_HASH);
+}
+
 export async function verifyAndUpgradePassword(value, storedHash) {
   if (storedHash.startsWith(LEGACY_PREFIX)) {
     if (legacyPasswordHash(value) !== storedHash.slice(LEGACY_PREFIX.length)) return null;
