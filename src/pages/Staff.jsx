@@ -349,9 +349,10 @@ export default function Staff({ db, user, commit, ask }) {
   return (
     <>
       <section className="account-section">
-        <div className="account-heading">
+        <div className="panel-heading account-heading">
           <div>
-            <h2>Staff Accounts <Badge>Access Management</Badge></h2>
+            <p className="panel-kicker">Employees · Access Management</p>
+            <h2>Staff Accounts</h2>
           </div>
           <div className="bar account-tools">
             <button className="btn s" onClick={backup}>Download database backup</button>
@@ -419,9 +420,12 @@ export default function Staff({ db, user, commit, ask }) {
         />
       </section>
 
-      <h2>
-        Employee Records <Badge>Payroll</Badge>
-      </h2>
+      <div className="panel-heading employee-records-heading">
+        <div>
+          <p className="panel-kicker">Employees · Payroll</p>
+          <h2>Employee Records</h2>
+        </div>
+      </div>
       <div className="bar">
         <button className="btn" onClick={() => setModal({ kind: "emp", row: null })}>
           + Add employee

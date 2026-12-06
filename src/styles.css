@@ -396,6 +396,8 @@
   .gai .account-section { margin-bottom: 1.5rem; border: 1px solid var(--bd); border-radius: 1rem; background: var(--sf); padding: 1.25rem; box-shadow: var(--sh); }
   .gai .account-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
   .gai .account-heading p { max-width: 48rem; margin: 0.5rem 0 1rem; }
+  .gai .account-heading .panel-kicker { margin: 0 0 0.125rem; }
+  .gai .employee-records-heading { margin-top: 0.5rem; }
   .gai .account-tools { justify-content: flex-end; flex: 0 0 auto; margin: 0 0 1rem; }
   .gai .account-list-heading { display: flex; align-items: center; justify-content: space-between; margin: 1.25rem 0 0.5rem; }
   .gai .account-list-heading h3 { margin: 0 0 0.25rem; }
