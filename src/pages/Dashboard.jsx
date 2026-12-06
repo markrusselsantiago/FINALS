@@ -234,7 +234,7 @@ export default function Dashboard({ db, user }) {
               {activities.slice(0, 8).map((activity, index) => (
                 <li key={`${activity.at}-${index}`}>
                   <span>
-                    <b>{activity.action}</b> {activity.detail}
+                    <b>{activity.action}</b>
                     <br />
                     <span className="mu">{activity.at} · {activity.user}</span>
                   </span>
