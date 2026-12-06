@@ -180,7 +180,7 @@ export default function Inquiries() {
 
   if (initialError) {
     return (
-      <div className="gai">
+      <div className="app-shell">
         <main className="card inquiry-error-page">
           <ModuleHeading pageKey="inq" />
           <div className="msg">{initialError}</div>
@@ -193,7 +193,7 @@ export default function Inquiries() {
   if (!database || !user) {
     return (
       <div
-        className="gai"
+        className="app-shell"
         aria-label="Loading customer inquiries"
       >
         Loading…
@@ -206,7 +206,7 @@ export default function Inquiries() {
 
   if (!hasAccess) {
     return (
-      <div className="gai">
+      <div className="app-shell">
         <main className="card inquiry-error-page">
           <h1>Access denied</h1>
           <p className="mu">
@@ -219,7 +219,7 @@ export default function Inquiries() {
   }
 
   return (
-    <div className="gai">
+    <div className="app-shell">
       <div className={`app min-h-screen${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
         <Sidebar
           user={user}

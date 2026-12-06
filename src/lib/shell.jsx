@@ -274,7 +274,7 @@ export function LoginPage() {
   }, []);
 
   return (
-    <div className="gai">
+    <div className="app-shell">
       {loadError && <div className="msg">Could not open the local database: {loadError}</div>}
       <LoginForm />
     </div>
@@ -304,7 +304,7 @@ export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed,
   };
 
   return (
-    <div className="gai sidebar-scope">
+    <div className="app-shell sidebar-scope">
       <aside className={`side${menuOpen ? " open" : ""}${collapsed ? " collapsed" : ""}`} id="side">
         <div className="side-head">
           <a className="brand" href="#/dashboard" aria-label={CO.name} title={collapsed ? CO.name : undefined}>
@@ -427,7 +427,7 @@ export function createModulePage(pageKey, Content) {
 
     if (loadError)
       return (
-        <div className="gai">
+        <div className="app-shell">
           <main className="card">
             <h2>Could not open the local database</h2>
             <p>{loadError}</p>
@@ -439,7 +439,7 @@ export function createModulePage(pageKey, Content) {
       );
     if (!db)
       return (
-        <div className="gai">
+        <div className="app-shell">
           <main className="card">
             <p>Loading local database…</p>
           </main>
@@ -447,14 +447,14 @@ export function createModulePage(pageKey, Content) {
       );
     if (!user)
       return (
-        <div className="gai">
+        <div className="app-shell">
           <LoginForm />
         </div>
       );
-    if (!allowed) return <div className="gai" />;
+    if (!allowed) return <div className="app-shell" />;
 
     return (
-      <div className="gai">
+      <div className="app-shell">
         <div className={`app min-h-screen${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
           <Sidebar
             user={user}
