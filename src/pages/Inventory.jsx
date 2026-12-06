@@ -91,7 +91,7 @@ export default function Inventory({ db, user, commit, ask }) {
           ? "Color / thickness"
           : "Details";
 
-  function saveItem(it, o) {
+  async function saveItem(it, o) {
     const category = categoryName(o.category);
     const selectedType = o.type === CUSTOM_TYPE ? o.custom_type : o.type;
     const type =
@@ -137,7 +137,7 @@ export default function Inventory({ db, user, commit, ask }) {
 
     if (it) {
       const code = f.category === categoryName(it.category) ? it.code : nextItemCode(db.items, f.category);
-      commit(
+      await commit(
         withLog(
           { ...db, items: db.items.map((x) => (x.id === it.id ? { ...x, ...f, code } : x)) },
           user,
@@ -171,7 +171,7 @@ export default function Inventory({ db, user, commit, ask }) {
             },
           ]
         : [];
-    commit(
+    await commit(
       withLog(
         { ...db, items: [...db.items, item], tx: [...opening, ...db.tx] },
         user,
@@ -194,14 +194,19 @@ export default function Inventory({ db, user, commit, ask }) {
       ))
     )
       return;
-    commit(
-      withLog(
-        { ...db, items: db.items.map((x) => (x.id === it.id ? { ...x, archived: archiving ? 1 : 0 } : x)) },
-        user,
-        archiving ? "ITEM_ARCHIVE" : "ITEM_RESTORE",
-        it.code,
-      ),
-    );
+    try {
+      await commit(
+        withLog(
+          { ...db, items: db.items.map((x) => (x.id === it.id ? { ...x, archived: archiving ? 1 : 0 } : x)) },
+          user,
+          archiving ? "ITEM_ARCHIVE" : "ITEM_RESTORE",
+          it.code,
+        ),
+      );
+    } catch (error) {
+      toast(`Could not save your changes: ${error.message}`, "error");
+      return;
+    }
     toast(archiving ? "Item archived." : "Item restored.", "ok");
   }
 

@@ -90,7 +90,7 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const fails = useRef({});
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
     const email = form.email.value.trim().toLowerCase();
@@ -98,16 +98,20 @@ function LoginForm() {
     const recent = (fails.current[key] = (fails.current[key] || []).filter((t) => Date.now() - t < 9e5));
     if (recent.length >= 8) return setMessage("Too many failed attempts. Please wait 15 minutes.");
 
-    const db = loadDB();
-    const user = db.users.find((x) => x.email === email && x.active && canAccessSystem(x));
-    if (!user || !user.pw || user.pw !== hash(form.password.value)) {
-      recent.push(Date.now());
-      return setMessage("Incorrect email or password.");
+    try {
+      const db = await loadDB();
+      const user = db.users.find((x) => x.email === email && x.active && canAccessSystem(x));
+      if (!user || !user.pw || user.pw !== hash(form.password.value)) {
+        recent.push(Date.now());
+        return setMessage("Incorrect email or password.");
+      }
+      await saveDB(
+        withLog({ ...db, session: { uid: user.id, exp: Date.now() + SESSION_MS } }, user, "LOGIN", "Password sign-in"),
+      );
+      window.location.hash = "#/dashboard";
+    } catch (error) {
+      setMessage(`Could not access the local database: ${error.message}`);
     }
-    saveDB(
-      withLog({ ...db, session: { uid: user.id, exp: Date.now() + SESSION_MS } }, user, "LOGIN", "Password sign-in"),
-    );
-    window.location.hash = "#/dashboard";
   }
 
   return (
@@ -151,13 +155,27 @@ function LoginForm() {
 }
 
 export function LoginPage() {
-  useLayoutEffect(() => {
-    const db = loadDB();
-    applyTheme(db.theme || "light");
-    if (sessionUser(db)) window.location.hash = "#/dashboard";
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDB()
+      .then((db) => {
+        if (cancelled) return;
+        applyTheme(db.theme || "light");
+        if (sessionUser(db)) window.location.hash = "#/dashboard";
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(error.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
   return (
     <div className="gai">
+      {loadError && <div className="msg">Could not open the local database: {loadError}</div>}
       <LoginForm />
     </div>
   );
@@ -240,17 +258,34 @@ export function createModulePage(pageKey, Content) {
   const { perm } = PAGES[pageKey];
 
   return function ModulePage() {
-    const [db, setDb] = useState(loadDB);
+    const [db, setDb] = useState(null);
+    const [loadError, setLoadError] = useState("");
+    const [loadAttempt, setLoadAttempt] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [dialog, ask] = useConfirm();
-    const user = sessionUser(db);
-    const allowed = can(user, perm);
-    const theme = db.theme || "light";
+    const user = db ? sessionUser(db) : null;
+    const allowed = Boolean(user && can(user, perm));
+    const theme = db?.theme || "light";
+
+    useEffect(() => {
+      let cancelled = false;
+      setLoadError("");
+      loadDB()
+        .then((loaded) => {
+          if (!cancelled) setDb(loaded);
+        })
+        .catch((error) => {
+          if (!cancelled) setLoadError(error.message);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [loadAttempt]);
 
     useLayoutEffect(() => {
-      applyTheme(theme);
-    }, [theme]);
+      if (db) applyTheme(theme);
+    }, [db, theme]);
 
     useEffect(() => {
       if (!user || allowed) return undefined;
@@ -261,6 +296,48 @@ export function createModulePage(pageKey, Content) {
       return () => clearTimeout(timer);
     }, [user, allowed]);
 
+    const commit = async (next) => {
+      await saveDB(next);
+      setDb(next);
+    };
+
+    async function logout() {
+      if (!(await ask("Log out of the system?", "Log out"))) return;
+      try {
+        await commit({ ...withLog(db, user, "LOGOUT"), session: null });
+      } catch (error) {
+        toast(`Could not save your changes: ${error.message}`, "error");
+      }
+    }
+
+    const toggleTheme = async () => {
+      try {
+        await commit({ ...db, theme: db.theme === "dark" ? "light" : "dark" });
+      } catch (error) {
+        toast(`Could not save your changes: ${error.message}`, "error");
+      }
+    };
+
+    if (loadError)
+      return (
+        <div className="gai">
+          <main className="card">
+            <h2>Could not open the local database</h2>
+            <p>{loadError}</p>
+            <button className="btn s" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+              Retry
+            </button>
+          </main>
+        </div>
+      );
+    if (!db)
+      return (
+        <div className="gai">
+          <main className="card">
+            <p>Loading local database…</p>
+          </main>
+        </div>
+      );
     if (!user)
       return (
         <div className="gai">
@@ -268,18 +345,6 @@ export function createModulePage(pageKey, Content) {
         </div>
       );
     if (!allowed) return <div className="gai" />;
-
-    const commit = (next) => {
-      saveDB(next);
-      setDb(next);
-    };
-
-    async function logout() {
-      if (!(await ask("Log out of the system?", "Log out"))) return;
-      commit({ ...withLog(db, user, "LOGOUT"), session: null });
-    }
-
-    const toggleTheme = () => commit({ ...db, theme: db.theme === "dark" ? "light" : "dark" });
 
     return (
       <div className="gai">

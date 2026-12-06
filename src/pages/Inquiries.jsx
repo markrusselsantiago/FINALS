@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { ModuleHeading, Sidebar } from "../lib/shell.jsx";
 import { Badge, Table } from "../lib/ui.jsx";
-import { applyTheme, can, canAccessSystem, loadDB } from "../lib/core.js";
-const STORAGE_KEY = "gai-prototype-v1";
+import { applyTheme, can, canAccessSystem, loadDB, saveDB } from "../lib/core.js";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
 
 function statusStyle(status) {
@@ -26,41 +25,35 @@ export default function Inquiries() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) {
-        window.location.replace("#/login");
-        return;
-      }
+    let cancelled = false;
+    loadDB()
+      .then((currentDatabase) => {
+        if (cancelled) return;
+        const session = currentDatabase.session;
+        const activeUser =
+          session && session.exp > Date.now()
+            ? currentDatabase.users.find(
+                (candidate) =>
+                  candidate.id === session.uid &&
+                  candidate.active &&
+                  canAccessSystem(candidate),
+              )
+            : null;
 
-      const parsed = JSON.parse(saved);
-      if (!parsed || !Array.isArray(parsed.users)) {
-        setInitialError("The saved database is not valid. Sign in again.");
-        return;
-      }
+        if (!activeUser) {
+          window.location.replace("#/login");
+          return;
+        }
 
-      const currentDatabase = loadDB();
-      const session = currentDatabase.session;
-      const activeUser =
-        session && session.exp > Date.now()
-          ? currentDatabase.users.find(
-              (candidate) =>
-                candidate.id === session.uid &&
-                candidate.active &&
-                canAccessSystem(candidate),
-            )
-          : null;
-
-      if (!activeUser) {
-        window.location.replace("#/login");
-        return;
-      }
-
-      setDatabase(currentDatabase);
-      setUser(activeUser);
-    } catch (error) {
-      setInitialError(`Could not load the saved database: ${error.message}`);
-    }
+        setDatabase(currentDatabase);
+        setUser(activeUser);
+      })
+      .catch((error) => {
+        if (!cancelled) setInitialError(`Could not open the local database: ${error.message}`);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -88,9 +81,9 @@ export default function Inquiries() {
     });
   }, [inquiries, search, statusFilter]);
 
-  function persist(nextDatabase) {
+  async function persist(nextDatabase) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextDatabase));
+      await saveDB(nextDatabase);
       setDatabase(nextDatabase);
       setInitialError("");
       return true;
@@ -100,9 +93,9 @@ export default function Inquiries() {
     }
   }
 
-  function updateTheme() {
+  async function updateTheme() {
     if (!database) return;
-    persist({
+    await persist({
       ...database,
       theme: database.theme === "dark" ? "light" : "dark",
     });
@@ -114,7 +107,7 @@ export default function Inquiries() {
     setNote("");
   }
 
-  function saveInquiry(event) {
+  async function saveInquiry(event) {
     event.preventDefault();
     if (!activeInquiry || !database || !user) return;
 
@@ -149,13 +142,13 @@ export default function Inquiries() {
       act: [activity, ...(database.act || [])].slice(0, 300),
     };
 
-    if (persist(nextDatabase)) {
+    if (await persist(nextDatabase)) {
       setActiveInquiry(null);
       setToast("Inquiry updated.");
     }
   }
 
-  function logout() {
+  async function logout() {
     if (!window.confirm("Log out of the system?")) return;
     const nextDatabase = {
       ...database,
@@ -170,7 +163,7 @@ export default function Inquiries() {
       ].slice(0, 300),
       session: null,
     };
-    if (persist(nextDatabase)) {
+    if (await persist(nextDatabase)) {
       window.location.replace("#/login");
     }
   }

@@ -144,7 +144,7 @@ export default function Payroll({ db, user, commit, ask }) {
     { present: 0, halfDays: 0, absent: 0, unmarked: 0 },
   );
 
-  function saveAttendance(event) {
+  async function saveAttendance(event) {
     event.preventDefault();
     try {
       if (!validDate(attendanceDate)) bad("Choose a valid attendance date.");
@@ -237,7 +237,7 @@ export default function Payroll({ db, user, commit, ask }) {
           });
         }
       });
-      commit(
+      await commit(
         withLog(
           { ...db, attendance: updatedAttendance, runs: nextRuns },
           user,
@@ -271,16 +271,21 @@ export default function Payroll({ db, user, commit, ask }) {
 
   async function deleteRun(r) {
     if (!(await ask("Delete this payroll computation? This cannot be undone.", "Delete", true))) return;
-    commit(withLog({ ...db, runs: db.runs.filter((x) => x.id !== r.id) }, user, "PAYROLL_DELETE", "#" + r.id));
+    try {
+      await commit(withLog({ ...db, runs: db.runs.filter((x) => x.id !== r.id) }, user, "PAYROLL_DELETE", "#" + r.id));
+    } catch (error) {
+      toast(`Could not save your changes: ${error.message}`, "error");
+      return;
+    }
     toast("Deleted.", "ok");
   }
 
-  function savePayment(r, o) {
+  async function savePayment(r, o) {
     const amt = o.amount === "" ? r.balance : num(o.amount, "Amount", 0.01);
     if (amt > r.balance) bad(`Amount is more than the balance (${r.balance}).`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(o.paid_on)) bad("Payment date must be a date.");
     const pay = { id: nid(db.pays), run_id: r.id, amount: amt, paid_on: o.paid_on, note: str(o.note, "Note", 200, 0) };
-    commit(withLog({ ...db, pays: [...db.pays, pay] }, user, "PAYROLL_PAID", `${r.emp_no} ${displayPeriod(r.period)} amount ${amt}`));
+    await commit(withLog({ ...db, pays: [...db.pays, pay] }, user, "PAYROLL_PAID", `${r.emp_no} ${displayPeriod(r.period)} amount ${amt}`));
     toast("Payment recorded.", "ok");
   }
 

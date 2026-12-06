@@ -131,65 +131,84 @@ export function num(value, label, min = 0, required = 1) {
   return n;
 }
 
-export function seed() {
-  const m = (id, code, name, category, unit, quantity, min_stock, cost_price, selling_price) => ({
-    id, code, name, category, unit, quantity, min_stock, cost_price, selling_price, archived: 0,
-  });
-  const items = [
-    m(1, "GLS-001", "Tempered glass 10mm", "Glass", "sheet", 24, 10, 2200, 3100),
-    m(2, "GLS-002", "Clear mirror 5mm", "Glass", "sheet", 6, 8, 950, 1450),
-    m(3, "ALU-001", "Aluminum profile 6m (white)", "Aluminum", "piece", 60, 20, 780, 1050),
-    m(4, "ALU-002", "Sliding window frame set", "Aluminum", "set", 4, 5, 3200, 4600),
-    m(5, "ACC-001", "Roller & track set", "Accessories", "set", 35, 15, 180, 320),
-    m(6, "ACC-002", "Door handle (stainless)", "Accessories", "piece", 0, 10, 260, 450),
-    m(7, "RUB-001", "Rubber gasket", "Accessories", "roll", 12, 5, 640, 900),
-    m(8, "HRD-001", "Silicone sealant", "Accessories", "tube", 40, 24, 95, 160),
-  ];
-  const at = now();
-  const tx = items
-    .filter((i) => i.quantity > 0)
-    .map((i, k) => ({
-      id: k + 1, item_id: i.id, type: "in", quantity: i.quantity, unit: i.unit,
-      unit_cost: i.cost_price, unit_price: i.selling_price, reason: "Opening stock",
-      supplier: "", project_ref: "", user: "Owner", at,
-    }))
-    .reverse();
-  const q = (id, name, contact, subject, message, kind, status) => ({
-    id, name, contact, subject, message, kind, status, notes: "", at, updated_at: "",
-  });
+function createEmptyDatabase() {
   return {
-    items,
-    tx,
+    items: [],
+    tx: [],
     session: null,
     theme: "light",
     secretaryAccessVersion: 1,
     runs: [],
     pays: [],
-    act: [{ at, user: "System", action: "SEED", detail: "Demo data created" }],
+    attendance: [],
+    act: [],
     users: [
       { id: 1, email: "owner@demo.com", name: "Owner", role: "owner", perms: [], pw: hash("owner123"), active: 1 },
-      { id: 2, email: "secretary@demo.com", name: "Maria Santos", role: "secretary", perms: [], pw: hash("secret123"), active: 1, employee_id: 3 },
     ],
-    inq: [
-      q(1, "Ana Cruz", "0917 555 0101", "Quotation request", "Need 3 sliding windows, 1.2m x 1.5m each, for a house in Makati.", "quotation", "New"),
-      q(2, "Ben Lim", "ben@example.com", "Shower enclosure price", "How much for a frameless tempered glass shower enclosure?", "inquiry", "New"),
-      q(3, "Cafe Verde", "0928 555 0102", "Storefront glass", "We need a storefront replacement next month.", "quotation", "Contacted"),
-    ],
-    emps: [
-      { id: 1, emp_no: "E-001", name: "Pedro Dizon", position: "Helper", status: "Active", pay_type: "daily", rate: 650 },
-      { id: 2, emp_no: "E-002", name: "Lito Ramos", position: "Installer", status: "Active", pay_type: "daily", rate: 700 },
-      { id: 3, emp_no: "E-003", name: "Maria Santos", position: "Secretary", status: "Active", pay_type: "daily", rate: 18000 },
-    ],
+    inq: [],
+    emps: [],
   };
 }
 
-export function loadDB() {
-  let db = null;
-  try {
-    db = JSON.parse(localStorage.getItem(KEY));
-  } catch {}
-  if (!db || !db.items) return seed();
+const IDB_NAME = "nicks-glass-aluminum-local";
+const IDB_STORE = "app-state";
+const IDB_RECORD_KEY = "current";
+let databasePromise = null;
+
+function openLocalDatabase() {
+  if (!globalThis.indexedDB) throw new Error("This browser does not support local database storage.");
+  if (!databasePromise) {
+    databasePromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(IDB_NAME, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(IDB_STORE))
+          request.result.createObjectStore(IDB_STORE);
+      };
+      request.onsuccess = () => {
+        request.result.onversionchange = () => request.result.close();
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        databasePromise = null;
+        reject(request.error || new Error("Could not open the local database."));
+      };
+      request.onblocked = () => {
+        databasePromise = null;
+        reject(new Error("The local database is blocked by another open tab. Close other app tabs and try again."));
+      };
+    });
+  }
+  return databasePromise;
+}
+
+function transactionCompletion(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onerror = () =>
+      reject(transaction.error || new Error("The local database transaction failed."));
+    transaction.onabort = () =>
+      reject(transaction.error || new Error("The local database transaction was aborted."));
+  });
+}
+
+export async function loadDB() {
+  const localDatabase = await openLocalDatabase();
+  const transaction = localDatabase.transaction(IDB_STORE, "readonly");
+  const completed = transactionCompletion(transaction);
+  const request = transaction.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+  const read = new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () =>
+      reject(request.error || new Error("Could not read the local database."));
+  });
+  const [stored] = await Promise.all([read, completed]);
+
+  let db = stored;
   let changed = false;
+  if (!db) {
+    db = createEmptyDatabase();
+    changed = true;
+  }
   if (Array.isArray(db.emps)) {
     const emps = db.emps.map((employee) =>
       employee.pay_type === "daily" ? employee : { ...employee, pay_type: "daily" },
@@ -214,7 +233,12 @@ export function loadDB() {
     db = synchronized;
     changed = true;
   }
-  if (changed) saveDB(db);
+  if (changed) await saveDB(db);
+  try {
+    localStorage.removeItem(KEY);
+  } catch (error) {
+    throw new Error(`Could not clear the previous app data: ${error.message}`);
+  }
   return db;
 }
 
@@ -232,6 +256,7 @@ export function synchronizeSecretaryEmployees(db) {
   );
   const nameKey = (name) => String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
   let nextAccounts = accounts.map((account) => {
+    if (account.role === "owner" && !account.active) return { ...account, active: 1 };
     if (account.role !== "secretary" || account.employee_id != null) return account;
     const key = nameKey(account.name);
     if (!key) return account;
@@ -270,10 +295,12 @@ export function synchronizeSecretaryEmployees(db) {
   return { ...db, users: nextAccounts, emps: nextEmployees };
 }
 
-export function saveDB(db) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(db));
-  } catch {}
+export async function saveDB(db) {
+  const localDatabase = await openLocalDatabase();
+  const transaction = localDatabase.transaction(IDB_STORE, "readwrite");
+  const completed = transactionCompletion(transaction);
+  transaction.objectStore(IDB_STORE).put(db, IDB_RECORD_KEY);
+  await completed;
 }
 
 export function canAccessSystem(user) {

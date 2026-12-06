@@ -52,7 +52,7 @@ export default function Transactions({ db, user, commit, ask }) {
         reason: out ? "Stock out" : "Stock in", supplier,
         project_ref: "", user: user.name, at: now(),
       };
-      commit(
+      await commit(
         withLog(
           {
             ...db,

@@ -180,10 +180,10 @@ export default function Staff({ db, user, commit, ask }) {
   const [employeeStatusFilter, setEmployeeStatusFilter] = useState("Active");
   const [accountStatusFilter, setAccountStatusFilter] = useState("Active");
 
-  function saveAccount(x, o) {
+  async function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
     const email = x.email;
-    const active = x.role === "owner" ? Boolean(x.active) : Boolean(o.active);
+    const active = x.role === "owner" ? true : Boolean(o.active);
     if (o.password && o.password.length < 8) bad("Password must be at least 8 characters.");
 
     const updated = {
@@ -201,7 +201,7 @@ export default function Staff({ db, user, commit, ask }) {
               : employee,
           )
         : db.emps;
-    commit(
+    await commit(
       withLog(
         { ...db, emps, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
         user,
@@ -212,7 +212,7 @@ export default function Staff({ db, user, commit, ask }) {
     toast("Account saved.", "ok");
   }
 
-  function saveEmployee(x, o) {
+  async function saveEmployee(x, o) {
     const firstName = str(o.first_name, "First name", 60);
     const lastName = str(o.last_name, "Last name", 60);
     const employeeId = x?.id ?? nid(db.emps);
@@ -252,7 +252,7 @@ export default function Staff({ db, user, commit, ask }) {
     }
 
     if (x) {
-      commit(
+      await commit(
         withLog(
           {
             ...db,
@@ -274,7 +274,7 @@ export default function Staff({ db, user, commit, ask }) {
         next = withLog(next, user, "STAFF_ADD", `${account.email} (secretary) ${account.perms.join(",")}`);
         next = { ...next, users: [...db.users, account] };
       }
-      commit(
+      await commit(
         withLog(next, user, "EMPLOYEE_ADD", `${f.emp_no} ${f.name}${account ? `; login ${account.email}` : ""}`),
       );
     }
@@ -297,7 +297,12 @@ export default function Staff({ db, user, commit, ask }) {
     )
       return;
     const next = withLog(db, user, "BACKUP_DOWNLOAD");
-    commit(next);
+    try {
+      await commit(next);
+    } catch (error) {
+      toast(`Could not save your changes: ${error.message}`, "error");
+      return;
+    }
     download(`inventory-backup-${today()}.json`, JSON.stringify({ ...next, session: null }), "application/json");
   }
 
@@ -312,7 +317,7 @@ export default function Staff({ db, user, commit, ask }) {
       if (!(await ask("Replace ALL current data with this backup? This cannot be undone.", "Restore", true))) return;
       o.session = { uid: user.id, exp: Date.now() + SESSION_MS };
       if (!o.users.some((x) => x.id === user.id)) o.session = null;
-      commit(withLog(synchronizeSecretaryEmployees(o), o.session ? user : null, "RESTORE", "Backup restored"));
+      await commit(withLog(synchronizeSecretaryEmployees(o), o.session ? user : null, "RESTORE", "Backup restored"));
     } catch (er) {
       toast(er.message, "error");
     }
