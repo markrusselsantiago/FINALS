@@ -578,6 +578,10 @@
   .gai .nw { white-space: nowrap; }
   .gai th.so { cursor: pointer; }
   .gai tr.dim { opacity: 0.55; }
+  .gai table.account-table tr.dim,
+  .gai table.employee-table tr.dim { opacity: 1; }
+  .gai table.account-table tr.dim td:not(:last-child),
+  .gai table.employee-table tr.dim td:not(:last-child) { opacity: 0.55; }
   .gai .slip td { padding: 0.25rem 0.5rem !important; }
 
   /* bar chart */
