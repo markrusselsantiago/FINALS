@@ -61,7 +61,7 @@ async function main() {
     try {
       await closePool();
     } catch (error) {
-      console.error(`Could not close the MySQL connection pool: ${error.message}`);
+      console.error(`Could not close the database connection pool: ${error.message}`);
       process.exitCode = 1;
     }
   }

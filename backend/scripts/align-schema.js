@@ -1,24 +1,11 @@
 import { closePool, getPool } from "../config/database.js";
 
-const additions = [
-  {
-    table: "employees",
-    column: "address",
-    definition: "VARCHAR(240) NOT NULL DEFAULT ''",
-    statement: "ALTER TABLE employees ADD COLUMN address VARCHAR(240) NOT NULL DEFAULT ''",
-  },
-  {
-    table: "attendance_records",
-    column: "deduction",
-    definition: "DECIMAL(12, 2) NOT NULL DEFAULT 0",
-    statement: "ALTER TABLE attendance_records ADD COLUMN deduction DECIMAL(12, 2) NOT NULL DEFAULT 0",
-  },
-  {
-    table: "payroll_runs",
-    column: "attendance_deductions",
-    definition: "DECIMAL(12, 2) NOT NULL DEFAULT 0",
-    statement: "ALTER TABLE payroll_runs ADD COLUMN attendance_deductions DECIMAL(12, 2) NOT NULL DEFAULT 0",
-  },
+// Verifies that supabase/schema.sql has been applied. The schema file is idempotent and
+// is the single source of truth, so this script only checks and seeds default settings.
+const requiredTables = [
+  "employees", "app_users", "app_user_permissions", "inventory_items", "stock_movements",
+  "customer_inquiries", "attendance_records", "payroll_runs", "payroll_payments",
+  "activity_logs", "app_settings",
 ];
 
 const initialSettings = [
@@ -29,39 +16,32 @@ const initialSettings = [
 async function main() {
   try {
     const pool = getPool();
-    const [schemas] = await pool.query("SELECT DATABASE() AS databaseName");
-    if (schemas[0]?.databaseName !== "gai_inventory") {
-      throw new Error("Refusing schema alignment: MYSQL_DATABASE must be gai_inventory.");
+    const [tables] = await pool.query(
+      `SELECT table_name AS "tableName" FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
+    );
+    const existing = new Set(tables.map((row) => row.tableName));
+    const missing = requiredTables.filter((table) => !existing.has(table));
+    if (missing.length) {
+      throw new Error(`Missing tables: ${missing.join(", ")}. Run supabase/schema.sql in the Supabase SQL Editor first.`);
+    }
+
+    const [security] = await pool.query(
+      `SELECT relname AS "tableName" FROM pg_class
+       WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND NOT relrowsecurity`,
+    );
+    const unprotected = security.map((row) => row.tableName).filter((table) => requiredTables.includes(table));
+    if (unprotected.length) {
+      throw new Error(`Row Level Security is off for: ${unprotected.join(", ")}. Re-run supabase/schema.sql.`);
     }
 
     for (const [key, value] of initialSettings) {
       await pool.execute(
-        "INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES (?, ?)",
+        "INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?) ON CONFLICT (setting_key) DO NOTHING",
         [key, value],
       );
     }
-
-    for (const addition of additions) {
-      const [tables] = await pool.execute(
-        `SELECT 1 FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'`,
-        [addition.table],
-      );
-      if (!tables.length) throw new Error(`Required table ${addition.table} does not exist.`);
-
-      const [columns] = await pool.execute(
-        `SELECT 1 FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
-        [addition.table, addition.column],
-      );
-      if (columns.length) {
-        console.log(`${addition.table}.${addition.column} already exists; unchanged.`);
-        continue;
-      }
-
-      await pool.query(addition.statement);
-      console.log(`Added ${addition.table}.${addition.column} (${addition.definition}).`);
-    }
+    console.log(`Schema verified: ${requiredTables.length} tables present, Row Level Security enabled, default settings seeded.`);
   } catch (error) {
     console.error(`Schema alignment failed: ${error.message}`);
     process.exitCode = 1;
@@ -69,7 +49,7 @@ async function main() {
     try {
       await closePool();
     } catch (error) {
-      console.error(`Could not close the MySQL connection pool: ${error.message}`);
+      console.error(`Could not close the database connection pool: ${error.message}`);
       process.exitCode = 1;
     }
   }

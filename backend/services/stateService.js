@@ -158,17 +158,27 @@ function validateData(data, user) {
   }
 }
 
-function placeholders(count) {
-  return Array.from({ length: count }, () => "?").join(",");
-}
-
 async function deleteMissing(connection, table, rows) {
   const ids = rows.map((row) => Number(row.id));
   if (!ids.length) return connection.query(`DELETE FROM ${table}`);
-  return connection.execute(
-    `DELETE FROM ${table} WHERE id NOT IN (${placeholders(ids.length)})`,
-    ids,
-  );
+  return connection.execute(`DELETE FROM ${table} WHERE id <> ALL(?::bigint[])`, [ids]);
+}
+
+// Rows are inserted with explicit ids from the app, and PostgreSQL identity sequences do not
+// advance on explicit ids (MySQL AUTO_INCREMENT did). Move each sequence past the largest id
+// so later inserts without an id (activity logs, the first owner, public inquiries) never collide.
+const identityTables = [
+  "employees", "app_users", "inventory_items", "stock_movements", "customer_inquiries",
+  "attendance_records", "payroll_runs", "payroll_payments", "activity_logs",
+];
+
+async function resetIdentitySequences(connection) {
+  for (const table of identityTables) {
+    await connection.query(
+      `SELECT setval(pg_get_serial_sequence('public.${table}', 'id'),
+              COALESCE((SELECT MAX(id) FROM public.${table}), 0) + 1, false)`,
+    );
+  }
 }
 
 async function syncEmployees(connection, rows) {
@@ -177,10 +187,10 @@ async function syncEmployees(connection, rows) {
       `INSERT INTO employees
        (id, emp_no, first_name, last_name, full_name, contact, address, position, status, pay_type, rate)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'daily', ?)
-       ON DUPLICATE KEY UPDATE emp_no=VALUES(emp_no), first_name=VALUES(first_name),
-       last_name=VALUES(last_name), full_name=VALUES(full_name), contact=VALUES(contact),
-       address=VALUES(address), position=VALUES(position), status=VALUES(status),
-       pay_type='daily', rate=VALUES(rate)`,
+       ON CONFLICT (id) DO UPDATE SET emp_no=EXCLUDED.emp_no, first_name=EXCLUDED.first_name,
+       last_name=EXCLUDED.last_name, full_name=EXCLUDED.full_name, contact=EXCLUDED.contact,
+       address=EXCLUDED.address, position=EXCLUDED.position, status=EXCLUDED.status,
+       pay_type='daily', rate=EXCLUDED.rate`,
       [employee.id, employee.emp_no, employee.first_name, employee.last_name, employee.name,
         employee.contact, employee.address || "", employee.position, employee.status, amount(employee.rate, "Employee rate")],
     );
@@ -204,11 +214,11 @@ async function syncUsers(connection, rows) {
     await connection.execute(
       `INSERT INTO app_users (id, employee_id, email, name, role, password_hash, is_active)
        VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE employee_id=VALUES(employee_id), email=VALUES(email),
-       name=VALUES(name), role=VALUES(role), password_hash=VALUES(password_hash),
-       is_active=VALUES(is_active)`,
+       ON CONFLICT (id) DO UPDATE SET employee_id=EXCLUDED.employee_id, email=EXCLUDED.email,
+       name=EXCLUDED.name, role=EXCLUDED.role, password_hash=EXCLUDED.password_hash,
+       is_active=EXCLUDED.is_active`,
       [account.id, account.employee_id ?? null, account.email.trim().toLowerCase(),
-        account.name, account.role, passwordHash, account.active ? 1 : 0],
+        account.name, account.role, passwordHash, Boolean(account.active)],
     );
     await connection.execute("DELETE FROM app_user_permissions WHERE user_id = ?", [account.id]);
     for (const permission of account.role === "secretary" ? account.perms : []) {
@@ -231,16 +241,16 @@ async function syncItems(connection, rows) {
        (id, code, name, category, item_type, description, color, thickness_value, thickness_unit,
         unit, quantity, min_stock, cost_price, selling_price, is_archived)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE code=VALUES(code), name=VALUES(name), category=VALUES(category),
-       item_type=VALUES(item_type), description=VALUES(description), color=VALUES(color),
-       thickness_value=VALUES(thickness_value), thickness_unit=VALUES(thickness_unit),
-       unit=VALUES(unit), quantity=VALUES(quantity), min_stock=VALUES(min_stock),
-       cost_price=VALUES(cost_price), selling_price=VALUES(selling_price),
-       is_archived=VALUES(is_archived)`,
+       ON CONFLICT (id) DO UPDATE SET code=EXCLUDED.code, name=EXCLUDED.name, category=EXCLUDED.category,
+       item_type=EXCLUDED.item_type, description=EXCLUDED.description, color=EXCLUDED.color,
+       thickness_value=EXCLUDED.thickness_value, thickness_unit=EXCLUDED.thickness_unit,
+       unit=EXCLUDED.unit, quantity=EXCLUDED.quantity, min_stock=EXCLUDED.min_stock,
+       cost_price=EXCLUDED.cost_price, selling_price=EXCLUDED.selling_price,
+       is_archived=EXCLUDED.is_archived`,
       [item.id, item.code, item.name, item.category, item.type || null, item.description || null,
         item.color || null, thickness, thicknessUnit, item.unit, amount(item.quantity, "Item quantity"),
         amount(item.min_stock, "Minimum stock"), amount(item.cost_price, "Cost price"),
-        amount(item.selling_price, "Selling price"), item.archived ? 1 : 0],
+        amount(item.selling_price, "Selling price"), Boolean(item.archived)],
     );
   }
 }
@@ -253,7 +263,7 @@ async function syncMovements(connection, rows, items, user, mayReadFullHistory) 
     if (existingIds.has(Number(movement.id))) {
       if (movement.item_snapshot) {
         await connection.execute(
-          "UPDATE stock_movements SET item_snapshot=COALESCE(item_snapshot, ?) WHERE id=?",
+          "UPDATE stock_movements SET item_snapshot=COALESCE(item_snapshot, ?::jsonb) WHERE id=?",
           [JSON.stringify(movement.item_snapshot), movement.id],
         );
       }
@@ -265,7 +275,7 @@ async function syncMovements(connection, rows, items, user, mayReadFullHistory) 
       `INSERT INTO stock_movements
        (id, item_id, item_snapshot, movement_type, quantity, unit, unit_cost, unit_price,
         reason, supplier, project_ref, created_by_user_id, created_by_name, movement_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamp)`,
       [movement.id, itemId, movement.item_snapshot ? JSON.stringify(movement.item_snapshot) : null,
         movement.type, amount(movement.quantity, "Movement quantity", Number.EPSILON), movement.unit,
         amount(movement.unit_cost ?? 0, "Movement unit cost"), amount(movement.unit_price ?? 0, "Movement unit price"),
@@ -280,11 +290,11 @@ async function syncInquiries(connection, rows, user) {
     await connection.execute(
       `INSERT INTO customer_inquiries
        (id, customer_name, contact, subject, message, inquiry_type, status, notes, created_at, updated_at, updated_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?)
-       ON DUPLICATE KEY UPDATE customer_name=VALUES(customer_name), contact=VALUES(contact),
-       subject=VALUES(subject), message=VALUES(message), inquiry_type=VALUES(inquiry_type),
-       status=VALUES(status), notes=VALUES(notes), updated_at=VALUES(updated_at),
-       updated_by_user_id=VALUES(updated_by_user_id)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?::timestamp, public.app_now()), ?::timestamp, ?)
+       ON CONFLICT (id) DO UPDATE SET customer_name=EXCLUDED.customer_name, contact=EXCLUDED.contact,
+       subject=EXCLUDED.subject, message=EXCLUDED.message, inquiry_type=EXCLUDED.inquiry_type,
+       status=EXCLUDED.status, notes=EXCLUDED.notes, updated_at=EXCLUDED.updated_at,
+       updated_by_user_id=EXCLUDED.updated_by_user_id`,
       [inquiry.id, inquiry.name, inquiry.contact || "", inquiry.subject, inquiry.message,
         inquiry.type, inquiry.status, inquiry.notes || "", inquiry.created_at || null,
         inquiry.updated_at || null, user.id],
@@ -299,8 +309,8 @@ async function syncAttendance(connection, rows, user) {
       `INSERT INTO attendance_records
        (id, employee_id, attendance_date, status, deduction, created_by_user_id)
        VALUES (?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE status=VALUES(status), deduction=VALUES(deduction),
-       created_by_user_id=VALUES(created_by_user_id), updated_at=CURRENT_TIMESTAMP`,
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, deduction=EXCLUDED.deduction,
+       created_by_user_id=EXCLUDED.created_by_user_id`,
       [record.id, record.employee_id, record.date, record.status, amount(record.deduction ?? 0, "Attendance deduction"), user.id],
     );
   }
@@ -314,12 +324,11 @@ async function syncPayroll(connection, runs, payments, user) {
        (id, employee_id, period, pay_type, rate, days_worked, attendance_days, present_days,
         half_days, basic_pay, overtime, allowances, deductions, attendance_deductions, net_pay, created_by_user_id)
        VALUES (?, ?, ?, 'daily', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE rate=VALUES(rate), days_worked=VALUES(days_worked),
-       attendance_days=VALUES(attendance_days), present_days=VALUES(present_days),
-       half_days=VALUES(half_days), basic_pay=VALUES(basic_pay), overtime=VALUES(overtime),
-       allowances=VALUES(allowances), deductions=VALUES(deductions),
-       attendance_deductions=VALUES(attendance_deductions), net_pay=VALUES(net_pay),
-       updated_at=CURRENT_TIMESTAMP`,
+       ON CONFLICT (id) DO UPDATE SET rate=EXCLUDED.rate, days_worked=EXCLUDED.days_worked,
+       attendance_days=EXCLUDED.attendance_days, present_days=EXCLUDED.present_days,
+       half_days=EXCLUDED.half_days, basic_pay=EXCLUDED.basic_pay, overtime=EXCLUDED.overtime,
+       allowances=EXCLUDED.allowances, deductions=EXCLUDED.deductions,
+       attendance_deductions=EXCLUDED.attendance_deductions, net_pay=EXCLUDED.net_pay`,
       [run.id, run.employee_id, run.period, number(run.rate), number(run.days_worked),
         number(run.attendance_days), number(run.present_days), number(run.half_days),
         amount(run.basic_pay ?? 0, "Basic pay"), amount(run.overtime ?? 0, "Overtime"),
@@ -333,8 +342,8 @@ async function syncPayroll(connection, runs, payments, user) {
     await connection.execute(
       `INSERT INTO payroll_payments (id, payroll_run_id, amount, paid_on, note, created_by_user_id)
        VALUES (?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE amount=VALUES(amount), paid_on=VALUES(paid_on),
-       note=VALUES(note), created_by_user_id=VALUES(created_by_user_id)`,
+       ON CONFLICT (id) DO UPDATE SET amount=EXCLUDED.amount, paid_on=EXCLUDED.paid_on,
+       note=EXCLUDED.note, created_by_user_id=EXCLUDED.created_by_user_id`,
       [payment.id, payment.run_id, amount(payment.amount, "Payment amount", Number.EPSILON),
         payment.paid_on, payment.note || "", user.id],
     );
@@ -362,7 +371,7 @@ async function syncActivities(connection, rows) {
     const signature = JSON.stringify([activity.user, activity.action, activity.detail, activity.at]);
     if (existing.has(signature)) continue;
     await connection.execute(
-      "INSERT INTO activity_logs (user_name, action, detail, created_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO activity_logs (user_name, action, detail, created_at) VALUES (?, ?, ?, ?::timestamp)",
       [text(activity.user || "System", "Activity user", 100), text(activity.action, "Activity action", 80),
         text(activity.detail || "", "Activity detail", 500, false), activity.at],
     );
@@ -450,12 +459,13 @@ export async function saveApplicationState(user, data, expectedRevision) {
       await syncActivities(connection, data.act.slice(0, 5));
     }
     await connection.execute(
-      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",
+      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
       [data.theme === "dark" ? "dark" : "light"],
     );
+    await resetIdentitySequences(connection);
     const nextRevision = currentRevision + 1;
     await connection.execute(
-      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('state_revision', ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",
+      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('state_revision', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
       [String(nextRevision)],
     );
     await connection.commit();
@@ -605,7 +615,7 @@ export async function importIndexedDbState(user, legacyState) {
     await syncPayroll(connection, data.runs, data.pays, user);
     await syncActivities(connection, data.act);
     await connection.execute(
-      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",
+      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
       [data.theme],
     );
 
@@ -625,11 +635,12 @@ export async function importIndexedDbState(user, legacyState) {
     for (const [key, expected] of Object.entries(expectedCounts)) {
       assert(actualCounts[key] === expected, `Migration count mismatch for ${key}: expected ${expected}, found ${actualCounts[key]}.`);
     }
+    await resetIdentitySequences(connection);
     await connection.execute(
       "INSERT INTO app_settings (setting_key, setting_value) VALUES ('idb_migration_v1', 'complete')",
     );
     await connection.execute(
-      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('state_revision', '0') ON DUPLICATE KEY UPDATE setting_value='0'",
+      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('state_revision', '0') ON CONFLICT (setting_key) DO UPDATE SET setting_value='0'",
     );
     await connection.commit();
     return { complete: true, counts: actualCounts, expectedCounts };
@@ -704,12 +715,11 @@ export async function readApplicationState(user) {
 
   const permissionMap = new Map();
   if (accountRows.length) {
-    const userIds = accountRows.map((account) => account.id);
-    const placeholders = userIds.map(() => "?").join(",");
+    const userIds = accountRows.map((account) => Number(account.id));
     const [permissionRows] = await pool.execute(
       `SELECT user_id, permission_code FROM app_user_permissions
-       WHERE user_id IN (${placeholders}) ORDER BY permission_code`,
-      userIds,
+       WHERE user_id = ANY(?::bigint[]) ORDER BY permission_code`,
+      [userIds],
     );
     for (const row of permissionRows) {
       const permissions = permissionMap.get(number(row.user_id)) || [];
