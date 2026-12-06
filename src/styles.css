@@ -423,7 +423,7 @@
   .gai table.activity-log-table th:nth-child(3) { width: 23%; }
   .gai table.activity-log-table th:nth-child(4) { width: 43%; }
   .gai table.activity-log-table td:nth-child(4) > span {
-    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    display: block; overflow-wrap: anywhere; white-space: normal; line-height: 1.4;
   }
   .gai table.inventory-table th:nth-child(1) { width: 10%; }
   .gai table.inventory-table th:nth-child(2) { width: 16%; }

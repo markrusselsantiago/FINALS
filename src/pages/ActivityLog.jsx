@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Table } from "../lib/ui.jsx";
+import { PERMS } from "../lib/core.js";
 
 const ACTION_GROUPS = {
   Stock: ["STOCK_IN", "STOCK_OUT"],
@@ -36,7 +37,7 @@ const ACTION_LABELS = {
   SEED: "Demo Data Reset",
 };
 
-function shortActivityDetail(activity) {
+function formatActivityDetail(activity) {
   const detail = String(activity.detail ?? "").trim();
 
   if (activity.action === "PAYROLL_PAID") {
@@ -59,7 +60,32 @@ function shortActivityDetail(activity) {
     if (match) return `${match[1]} · ${match[2]}`;
   }
 
-  return detail.length > 40 ? `${detail.slice(0, 37).trimEnd()}...` : detail;
+  if (activity.action === "EMPLOYEE_ADD") {
+    const match = /^(\S+)\s+(.+?)(?:; login (\S+))?$/.exec(detail);
+    if (match) return [match[1], match[2], match[3] && `Login: ${match[3]}`].filter(Boolean).join(" · ");
+  }
+
+  if (activity.action === "STAFF_EDIT") {
+    const match = /^(\S+)\s+role=(\S+)\s+active=(true|false)$/.exec(detail);
+    if (match) {
+      const role = match[2] === "secretary" ? "Secretary" : match[2];
+      return `${match[1]} · ${role} · ${match[3] === "true" ? "Active" : "Disabled"}`;
+    }
+  }
+
+  if (activity.action === "STAFF_ADD") {
+    const match = /^(\S+)\s+\(([^)]+)\)(?:\s+(.+))?$/.exec(detail);
+    if (match) {
+      const role = match[2] === "secretary" ? "Secretary" : match[2];
+      const access = match[3]
+        ?.split(",")
+        .map((permission) => PERMS[permission] || permission)
+        .join(", ");
+      return [match[1], role, access && `Access: ${access}`].filter(Boolean).join(" · ");
+    }
+  }
+
+  return detail || "—";
 }
 
 export default function ActivityLog({ db }) {
@@ -147,7 +173,7 @@ export default function ActivityLog({ db }) {
             activity.at,
             activity.user,
             <b>{activity.action}</b>,
-            <span title={activity.detail}>{shortActivityDetail(activity)}</span>,
+            <span title={activity.detail}>{formatActivityDetail(activity)}</span>,
           ],
         }))}
         empty={search || actionGroup || specificAction || who ? "No activities match these filters." : "No activity yet."}
