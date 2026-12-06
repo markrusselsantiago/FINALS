@@ -3,6 +3,7 @@ import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
 import EmployeeAttendanceDialog from "../lib/EmployeeAttendanceDialog.jsx";
 import {
   BK, PERMS, P, SESSION_MS, bad, download, hash, nid, num, seed, str, today, withLog,
+  synchronizeSecretaryEmployees,
 } from "../lib/core.js";
 import { toast } from "../lib/toast.jsx";
 
@@ -196,9 +197,17 @@ export default function Staff({ db, user, commit, ask }) {
       active: o.active ? 1 : 0,
       ...(o.password ? { pw: hash(o.password) } : {}),
     };
+    const emps =
+      x.role === "secretary" && x.employee_id != null
+        ? db.emps.map((employee) =>
+            employee.id === x.employee_id
+              ? { ...employee, status: updated.active ? "Active" : "Inactive" }
+              : employee,
+          )
+        : db.emps;
     commit(
       withLog(
-        { ...db, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
+        { ...db, emps, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
         user,
         "STAFF_EDIT",
         `${email} role=${x.role} active=${!!o.active}`,
@@ -210,6 +219,7 @@ export default function Staff({ db, user, commit, ask }) {
   function saveEmployee(x, o) {
     const firstName = str(o.first_name, "First name", 60);
     const lastName = str(o.last_name, "Last name", 60);
+    const employeeId = x?.id ?? nid(db.emps);
     const f = {
       emp_no: x?.emp_no ?? nextEmployeeId(db.emps),
       first_name: firstName,
@@ -235,26 +245,35 @@ export default function Staff({ db, user, commit, ask }) {
         bad("Login password must be at least 8 characters.");
       account = {
         id: nid(db.users),
+        employee_id: employeeId,
         email,
         name: f.name,
         role: "secretary",
         perms: o.perms,
         pw: hash(o.account_password),
-        active: 1,
+        active: f.status === "Active" ? 1 : 0,
       };
     }
 
     if (x) {
       commit(
         withLog(
-          { ...db, emps: db.emps.map((z) => (z.id === x.id ? { ...z, ...f } : z)) },
+          {
+            ...db,
+            emps: db.emps.map((z) => (z.id === x.id ? { ...z, ...f } : z)),
+            users: db.users.map((account) =>
+              account.role === "secretary" && account.employee_id === x.id
+                ? { ...account, active: f.status === "Active" ? 1 : 0 }
+                : account,
+            ),
+          },
           user,
           "EMPLOYEE_EDIT",
           `${f.emp_no} ${f.name} (pay details updated)`,
         ),
       );
     } else {
-      let next = { ...db, emps: [...db.emps, { id: nid(db.emps), ...f }] };
+      let next = { ...db, emps: [...db.emps, { id: employeeId, ...f }] };
       if (account) {
         next = withLog(next, user, "STAFF_ADD", `${account.email} (secretary) ${account.perms.join(",")}`);
         next = { ...next, users: [...db.users, account] };
@@ -297,7 +316,7 @@ export default function Staff({ db, user, commit, ask }) {
       if (!(await ask("Replace ALL current data with this backup? This cannot be undone.", "Restore", true))) return;
       o.session = { uid: user.id, exp: Date.now() + SESSION_MS };
       if (!o.users.some((x) => x.id === user.id)) o.session = null;
-      commit(withLog(o, o.session ? user : null, "RESTORE", "Backup restored"));
+      commit(withLog(synchronizeSecretaryEmployees(o), o.session ? user : null, "RESTORE", "Backup restored"));
     } catch (er) {
       toast(er.message, "error");
     }

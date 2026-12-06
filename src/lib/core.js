@@ -168,7 +168,7 @@ export function seed() {
     act: [{ at, user: "System", action: "SEED", detail: "Demo data created" }],
     users: [
       { id: 1, email: "owner@demo.com", name: "Owner", role: "owner", perms: [], pw: hash("owner123"), active: 1 },
-      { id: 2, email: "secretary@demo.com", name: "Maria Santos", role: "secretary", perms: [], pw: hash("secret123"), active: 1 },
+      { id: 2, email: "secretary@demo.com", name: "Maria Santos", role: "secretary", perms: [], pw: hash("secret123"), active: 1, employee_id: 3 },
     ],
     inq: [
       q(1, "Ana Cruz", "0917 555 0101", "Quotation request", "Need 3 sliding windows, 1.2m x 1.5m each, for a house in Makati.", "quotation", "New"),
@@ -209,8 +209,65 @@ export function loadDB() {
     };
     changed = true;
   }
+  const synchronized = synchronizeSecretaryEmployees(db);
+  if (synchronized !== db) {
+    db = synchronized;
+    changed = true;
+  }
   if (changed) saveDB(db);
   return db;
+}
+
+export function synchronizeSecretaryEmployees(db) {
+  const employees = Array.isArray(db.emps) ? db.emps : [];
+  const accounts = Array.isArray(db.users) ? db.users : [];
+  const linkedEmployeeIds = new Set(
+    accounts
+      .filter(
+        (account) =>
+          account.role === "secretary" &&
+          employees.some((employee) => employee.id === account.employee_id),
+      )
+      .map((account) => account.employee_id),
+  );
+  const nameKey = (name) => String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  let nextAccounts = accounts.map((account) => {
+    if (account.role !== "secretary" || account.employee_id != null) return account;
+    const key = nameKey(account.name);
+    if (!key) return account;
+    const matches = employees.filter(
+      (employee) =>
+        employee.position === "Secretary" &&
+        !linkedEmployeeIds.has(employee.id) &&
+        nameKey(employee.name) === key,
+    );
+    if (matches.length !== 1) return account;
+    linkedEmployeeIds.add(matches[0].id);
+    return { ...account, employee_id: matches[0].id };
+  });
+  nextAccounts = nextAccounts.map((account) => {
+    if (account.role !== "secretary" || account.employee_id == null) return account;
+    const employee = employees.find((candidate) => candidate.id === account.employee_id);
+    if (!employee) return account;
+    const active = Boolean(account.active) && employee.status === "Active";
+    const activeValue = active ? 1 : 0;
+    return Number(account.active) === activeValue ? account : { ...account, active: activeValue };
+  });
+  const nextEmployees = employees.map((employee) => {
+    const account = nextAccounts.find(
+      (candidate) =>
+        candidate.role === "secretary" && candidate.employee_id === employee.id,
+    );
+    if (!account) return employee;
+    const status = account.active ? "Active" : "Inactive";
+    return employee.status === status ? employee : { ...employee, status };
+  });
+  if (
+    nextAccounts.every((account, index) => account === accounts[index]) &&
+    nextEmployees.every((employee, index) => employee === employees[index])
+  )
+    return db;
+  return { ...db, users: nextAccounts, emps: nextEmployees };
 }
 
 export function saveDB(db) {
