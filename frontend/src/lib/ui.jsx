@@ -118,9 +118,15 @@ function Field({ f }) {
 
   if (t === "select")
     return (
-      <label className="fl">
+      <label className="fl grid gap-1.5 text-sm font-medium">
         {l}
-        <select key={fieldKey} name={n} defaultValue={v} {...rest}>
+        <select
+          key={fieldKey}
+          name={n}
+          defaultValue={v}
+          {...rest}
+          className="min-h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+        >
           {o.map((c) => {
             const [k, lb] = Array.isArray(c) ? c : [c, c];
             return (
@@ -134,18 +140,18 @@ function Field({ f }) {
     );
   if (t === "textarea")
     return (
-      <label className="fl col-span-full">
+      <label className="fl col-span-full grid gap-1.5 text-sm font-medium">
         {l}
         <Textarea name={n} defaultValue={v} {...rest} />
       </label>
     );
   if (t === "checks")
     return (
-      <fieldset>
-        <legend className="mu">{l}</legend>
+      <fieldset className="col-span-full rounded-md border border-border p-3">
+        <legend className="px-1 text-sm font-medium text-muted-foreground">{l}</legend>
         {o.map(([k, lb]) => (
-          <div key={k} className="ck">
-            <label className="flex items-center gap-2">
+          <div key={k} className="ck mb-2 flex items-center">
+            <label className="flex items-center gap-2 text-sm font-medium">
               <Checkbox
                 aria-label={lb}
                 checked={checked.includes(k)}
@@ -172,14 +178,14 @@ function Field({ f }) {
     );
   if (t === "check")
     return (
-      <label className="ck flex items-center gap-2">
+      <label className="ck flex items-center gap-2 text-sm font-medium">
         <Checkbox aria-label={l} checked={checked} onCheckedChange={setChecked} />
         {l}
         <input type="checkbox" name={n} checked={checked} readOnly hidden />
       </label>
     );
   return (
-    <label className="fl">
+    <label className="fl grid gap-1.5 text-sm font-medium">
       {l}
       <Input name={n} type={t} defaultValue={v} {...rest} />
     </label>
@@ -216,9 +222,9 @@ export function FormDialog({ title, info = null, fields, okLabel = "Save", onSub
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {info}
-        {error && <div className="msg">{error}</div>}
+        {error && <div className="msg rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</div>}
         <form onSubmit={handleSubmit}>
-          <div className="fg">
+          <div className="fg grid grid-cols-1 gap-3 sm:grid-cols-2">
             {fields.map((f) => (
               <Field key={f.fieldKey ?? f.n} f={f} />
             ))}
