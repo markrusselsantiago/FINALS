@@ -51,7 +51,14 @@ export function Table({ cols, rows, empty = "Nothing to show.", className }) {
         <tbody>
           {rows.length ? (
             rows.map((r, i) => (
-              <tr key={r.key ?? i} className={r.cls || undefined}>
+              <tr
+                key={r.key ?? i}
+                className={r.cls || undefined}
+                onClick={r.onClick}
+                onKeyDown={r.onKeyDown}
+                tabIndex={r.onClick ? 0 : undefined}
+                aria-label={r.ariaLabel}
+              >
                 {r.cells.map((cell, j) => (
                   <td
                     key={j}

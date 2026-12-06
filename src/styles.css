@@ -422,13 +422,12 @@
   .gai table.activity-log-table th:nth-child(2) { width: 12%; }
   .gai table.activity-log-table th:nth-child(3) { width: 23%; }
   .gai table.activity-log-table th:nth-child(4) { width: 43%; }
+  .gai table.activity-log-table tbody tr { cursor: pointer; }
+  .gai table.activity-log-table tbody tr:hover { background: color-mix(in srgb, var(--pr) 7%, var(--sf)); }
+  .gai table.activity-log-table tbody tr:focus-visible { outline: 2px solid var(--pr); outline-offset: -2px; }
   .gai table.activity-log-table td:nth-child(4) { line-height: 1.4; }
-  .gai .activity-detail-trigger {
-    padding: 0; border: 0; background: none; color: var(--pr); font: inherit; text-align: left;
-    cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pr) 45%, transparent);
-  }
-  .gai .activity-detail-trigger:hover { text-decoration-color: currentColor; }
-  .gai .activity-detail-trigger:focus-visible { outline: 2px solid var(--pr); outline-offset: 2px; }
+  .gai .activity-detail-summary { color: #000; }
+  :root[data-t="dark"] .gai .activity-detail-summary { color: var(--tx); }
   .gai dialog.activity-detail-dialog { width: min(640px, 94vw); max-height: 85vh; overflow-y: auto; }
   .gai .activity-detail-dialog h2 { margin-top: 0; }
   .gai .activity-detail-content {

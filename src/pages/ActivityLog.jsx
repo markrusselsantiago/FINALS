@@ -181,18 +181,21 @@ export default function ActivityLog({ db }) {
         ]}
         rows={activities.map((activity, index) => ({
           key: `${activity.at}-${index}`,
+          ariaLabel: `View full details for ${ACTION_LABELS[activity.action] || activity.action} by ${activity.user}, ${activity.at}`,
+          onClick: () => setSelectedActivity(activity),
+          onKeyDown: (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setSelectedActivity(activity);
+            }
+          },
           cells: [
             activity.at,
             activity.user,
             <b>{activity.action}</b>,
-            <button
-              type="button"
-              className="activity-detail-trigger"
-              aria-label={`View full details: ${summarizeActivityDetail(activity)}`}
-              onClick={() => setSelectedActivity(activity)}
-            >
+            <span className="activity-detail-summary">
               {summarizeActivityDetail(activity)}
-            </button>,
+            </span>,
           ],
         }))}
         empty={search || actionGroup || specificAction || who ? "No activities match these filters." : "No activity yet."}
