@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
 import EmployeeAttendanceDialog from "../lib/EmployeeAttendanceDialog.jsx";
 import {
-  BK, PERMS, P, SESSION_MS, bad, download, hash, nid, num, seed, str, today, withLog,
+  BK, PERMS, P, SESSION_MS, bad, download, hash, nid, num, str, today, withLog,
   synchronizeSecretaryEmployees,
 } from "../lib/core.js";
 import { toast } from "../lib/toast.jsx";
@@ -324,14 +324,6 @@ export default function Staff({ db, user, commit, ask }) {
     }
   }
 
-  async function resetDemo() {
-    if (!(await ask("Reset everything to the original demo data? This cannot be undone.", "Reset", true))) return;
-    const fresh = seed();
-    fresh.session = { uid: 1, exp: Date.now() + SESSION_MS };
-    commit(fresh);
-    toast("Demo data restored.", "ok");
-  }
-
   const accountFields = (x) => [
     { l: "Full name *", n: "name", v: x.name },
     { l: "Email", n: "email", v: x.email, readOnly: true },
@@ -367,7 +359,6 @@ export default function Staff({ db, user, commit, ask }) {
               Restore backup
               <input type="file" accept=".json" hidden onChange={restore} />
             </label>
-            <button className="btn s" onClick={resetDemo}>Reset demo data</button>
           </div>
         </div>
         <Stats
