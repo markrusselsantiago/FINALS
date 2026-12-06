@@ -183,20 +183,14 @@ export default function Staff({ db, user, commit, ask }) {
   function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
     const email = x.email;
+    const active = x.role === "owner" ? Boolean(x.active) : Boolean(o.active);
     if (o.password && o.password.length < 8) bad("Password must be at least 8 characters.");
-    if (
-      x.role === "owner" &&
-      x.active &&
-      !o.active &&
-      !db.users.some((account) => account.id !== x.id && account.role === "owner" && account.active)
-    )
-      bad("At least one Owner account must remain active.");
 
     const updated = {
       ...x,
       name,
       perms: x.role === "secretary" ? o.perms : x.perms,
-      active: o.active ? 1 : 0,
+      active: active ? 1 : 0,
       ...(o.password ? { pw: hash(o.password) } : {}),
     };
     const emps =
@@ -212,7 +206,7 @@ export default function Staff({ db, user, commit, ask }) {
         { ...db, emps, users: db.users.map((z) => (z.id === x.id ? updated : z)) },
         user,
         "STAFF_EDIT",
-        `${email} role=${x.role} active=${!!o.active}`,
+        `${email} role=${x.role} active=${active}`,
       ),
     );
     toast("Account saved.", "ok");
@@ -331,7 +325,7 @@ export default function Staff({ db, user, commit, ask }) {
       ? [{ l: "Allowed modules", n: "perms", t: "checks", o: Object.entries(PERMS), v: x.perms }]
       : []),
     { l: x ? "New password (blank = keep current)" : "Password (min 8 characters)", n: "password", t: "password" },
-    { l: "Account active", n: "active", t: "check", v: x.active },
+    ...(x.role === "owner" ? [] : [{ l: "Account active", n: "active", t: "check", v: x.active }]),
   ];
 
   const accounts = db.users.filter((x) => x.role === "owner" || x.role === "secretary");
