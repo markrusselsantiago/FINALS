@@ -1,24 +1,9 @@
 import { closePool, getPool } from "../config/database.js";
 
 const additions = [
-  {
-    table: "employees",
-    column: "address",
-    definition: "VARCHAR(240) NOT NULL DEFAULT ''",
-    statement: "ALTER TABLE employees ADD COLUMN address VARCHAR(240) NOT NULL DEFAULT ''",
-  },
-  {
-    table: "attendance_records",
-    column: "deduction",
-    definition: "DECIMAL(12, 2) NOT NULL DEFAULT 0",
-    statement: "ALTER TABLE attendance_records ADD COLUMN deduction DECIMAL(12, 2) NOT NULL DEFAULT 0",
-  },
-  {
-    table: "payroll_runs",
-    column: "attendance_deductions",
-    definition: "DECIMAL(12, 2) NOT NULL DEFAULT 0",
-    statement: "ALTER TABLE payroll_runs ADD COLUMN attendance_deductions DECIMAL(12, 2) NOT NULL DEFAULT 0",
-  },
+  ["employees", "address", "VARCHAR(240) NOT NULL DEFAULT ''"],
+  ["attendance_records", "deduction", "NUMERIC(12, 2) NOT NULL DEFAULT 0"],
+  ["payroll_runs", "attendance_deductions", "NUMERIC(12, 2) NOT NULL DEFAULT 0"],
 ];
 
 const initialSettings = [
@@ -29,38 +14,25 @@ const initialSettings = [
 async function main() {
   try {
     const pool = getPool();
-    const [schemas] = await pool.query("SELECT DATABASE() AS databaseName");
-    if (schemas[0]?.databaseName !== "gai_inventory") {
-      throw new Error("Refusing schema alignment: MYSQL_DATABASE must be gai_inventory.");
-    }
-
     for (const [key, value] of initialSettings) {
       await pool.execute(
-        "INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES (?, ?)",
+        "INSERT INTO app_settings (setting_key, setting_value) VALUES ($1, $2) ON CONFLICT (setting_key) DO NOTHING",
         [key, value],
       );
     }
 
-    for (const addition of additions) {
-      const [tables] = await pool.execute(
-        `SELECT 1 FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'`,
-        [addition.table],
-      );
-      if (!tables.length) throw new Error(`Required table ${addition.table} does not exist.`);
-
+    for (const [table, column, definition] of additions) {
       const [columns] = await pool.execute(
-        `SELECT 1 FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
-        [addition.table, addition.column],
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
+        [table, column],
       );
-      if (columns.length) {
-        console.log(`${addition.table}.${addition.column} already exists; unchanged.`);
-        continue;
+      if (!columns.length) {
+        await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+        console.log(`Added ${table}.${column} (${definition}).`);
+      } else {
+        console.log(`${table}.${column} already exists; unchanged.`);
       }
-
-      await pool.query(addition.statement);
-      console.log(`Added ${addition.table}.${addition.column} (${addition.definition}).`);
     }
   } catch (error) {
     console.error(`Schema alignment failed: ${error.message}`);
@@ -69,7 +41,7 @@ async function main() {
     try {
       await closePool();
     } catch (error) {
-      console.error(`Could not close the MySQL connection pool: ${error.message}`);
+      console.error(`Could not close the PostgreSQL connection pool: ${error.message}`);
       process.exitCode = 1;
     }
   }

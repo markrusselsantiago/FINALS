@@ -69,7 +69,7 @@ function shutdown(signal) {
     try {
       await closePool();
     } catch (error) {
-      console.error("Could not close the MySQL connection pool:", error);
+      console.error("Could not close the PostgreSQL connection pool:", error);
       process.exitCode = 1;
     }
   });

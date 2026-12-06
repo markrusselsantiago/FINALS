@@ -34,7 +34,7 @@ export async function login(request, response, next) {
               u.is_active, e.status AS employee_status
        FROM app_users u
        LEFT JOIN employees e ON e.id = u.employee_id
-       WHERE u.email = ?
+       WHERE u.email = $1
        LIMIT 1`,
       [email.trim().toLowerCase()],
     );
@@ -48,7 +48,7 @@ export async function login(request, response, next) {
     if (upgradedHash === null) return response.status(401).json({ error: "Incorrect email or password." });
     if (upgradedHash) {
       await getPool().execute(
-        "UPDATE app_users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        "UPDATE app_users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
         [upgradedHash, account.id],
       );
     }
@@ -106,9 +106,9 @@ export async function createOwnerAccount(pool, { email, name, password }) {
   if (Number(accounts[0].count) > 0) throw new Error("An account already exists; owner setup is one-time only.");
 
   const passwordHash = await hashPassword(password);
-  const [result] = await pool.execute(
-    "INSERT INTO app_users (email, name, role, password_hash, is_active) VALUES (?, ?, 'owner', ?, 1)",
+  const [rows] = await pool.execute(
+    "INSERT INTO app_users (email, name, role, password_hash, is_active) VALUES ($1, $2, 'owner', $3, TRUE) RETURNING id",
     [normalizedEmail, name.trim(), passwordHash],
   );
-  return { id: result.insertId, email: normalizedEmail, name: name.trim(), role: "owner" };
+  return { id: rows[0].id, email: normalizedEmail, name: name.trim(), role: "owner" };
 }
