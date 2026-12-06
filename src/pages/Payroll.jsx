@@ -117,11 +117,8 @@ export default function Payroll({ db, user, commit, ask }) {
   }, [printBody]);
 
   const attendanceRecords = Array.isArray(db.attendance) ? db.attendance : [];
-  const attendanceRoster = db.emps.filter(
-    (employee) =>
-      employee.status === "Active" ||
-      attendanceRecords.some((record) => record.employee_id === employee.id && record.date === attendanceDate),
-  );
+  const attendanceRoster = db.emps;
+  const activeAttendanceRoster = attendanceRoster.filter((employee) => employee.status === "Active");
   useEffect(() => {
     const savedStatuses = {};
     const savedDeductions = {};
@@ -141,7 +138,7 @@ export default function Payroll({ db, user, commit, ask }) {
       if (status === "present") counts.present += 1;
       else if (status === "half_day") counts.halfDays += 1;
       else if (status === "absent") counts.absent += 1;
-      else counts.unmarked += 1;
+      else if (employee.status === "Active") counts.unmarked += 1;
       return counts;
     },
     { present: 0, halfDays: 0, absent: 0, unmarked: 0 },
@@ -152,12 +149,12 @@ export default function Payroll({ db, user, commit, ask }) {
     try {
       if (!validDate(attendanceDate)) bad("Choose a valid attendance date.");
       if (attendanceDate > today()) bad("Attendance cannot be recorded for a future date.");
-      if (!attendanceRoster.length) bad("There are no employees to record attendance for.");
-      if (attendanceRoster.some((employee) => !attendanceStatuses[String(employee.id)]))
+      if (!activeAttendanceRoster.length) bad("There are no active employees to record attendance for.");
+      if (activeAttendanceRoster.some((employee) => !attendanceStatuses[String(employee.id)]))
         bad("Select an attendance status for every employee before saving.");
 
       let updatedAttendance = [...attendanceRecords];
-      attendanceRoster.forEach((employee) => {
+      activeAttendanceRoster.forEach((employee) => {
         const existingIndex = updatedAttendance.findIndex(
           (record) => record.employee_id === employee.id && record.date === attendanceDate,
         );
@@ -363,6 +360,7 @@ export default function Payroll({ db, user, commit, ask }) {
               cols={[{ label: "Employee ID" }, { label: "Employee" }, { label: "Position" }, { label: "Daily rate", n: true }, { label: "Attendance" }, { label: "Deduction (₱)", n: true }]}
               rows={attendanceRoster.map((employee) => ({
                 key: employee.id,
+                cls: employee.status === "Inactive" ? "dim" : undefined,
                 cells: [
                   employee.emp_no,
                   <>
@@ -373,12 +371,14 @@ export default function Payroll({ db, user, commit, ask }) {
                     >
                       {employee.name}
                     </button>
+                    {employee.status === "Inactive" && <Badge k="d">Inactive</Badge>}
                   </>,
                   employee.position,
                   P(employee.rate),
                   <select
                     aria-label={`Attendance for ${employee.name}`}
                     value={attendanceStatuses[String(employee.id)] ?? ""}
+                    disabled={employee.status !== "Active"}
                     onChange={(event) =>
                       setAttendanceStatuses((previous) => ({
                         ...previous,
@@ -397,7 +397,10 @@ export default function Payroll({ db, user, commit, ask }) {
                     min="0"
                     step="0.01"
                     placeholder="0"
-                    disabled={!["present", "half_day"].includes(attendanceStatuses[String(employee.id)])}
+                    disabled={
+                      employee.status !== "Active" ||
+                      !["present", "half_day"].includes(attendanceStatuses[String(employee.id)])
+                    }
                     value={attendanceDeductions[String(employee.id)] ?? ""}
                     onChange={(event) =>
                       setAttendanceDeductions((previous) => ({
@@ -408,13 +411,13 @@ export default function Payroll({ db, user, commit, ask }) {
                   />,
                 ],
               }))}
-              empty="No active employees to mark."
+              empty="No employees in the employee list."
             />
             <div className="attendance-actions">
               <span className="mu">Present = 1 day · Half-day = 0.5 day · Absent = 0 days</span>
               <button
                 className="btn"
-                disabled={!attendanceRoster.length || attendanceCounts.unmarked > 0}
+                disabled={!activeAttendanceRoster.length || attendanceCounts.unmarked > 0}
               >
                 Save attendance
               </button>
@@ -481,44 +484,49 @@ export default function Payroll({ db, user, commit, ask }) {
             { label: "Date paid", nowrap: true },
             { label: "", nowrap: true },
           ]}
-          rows={runs.map((r) => ({
-            key: r.id,
-            cells: [
-              displayPeriod(r.period),
-              <>
-                <button
-                  type="button"
-                  className="attendance-employee-link"
-                  style={{ color: "#000" }}
-                  onClick={() => setAttendanceEmployee(db.emps.find((employee) => employee.id === r.employee_id))}
-                >
-                  {employeeDisplayName(r)}
-                </button>{" "}
-              </>,
-              r.days_worked == null ? "—" : Q(r.days_worked),
-              P(r.basic_pay),
-              P(r.overtime),
-              P(r.deductions),
-              <b>{P(r.net_pay)}</b>,
-              <Badge k={BK[r.status]}>{r.status}</Badge>,
-              r.paid_on || "—",
-              <div className="row payroll-actions">
-                {r.status === "Pending" && (
-                  <button className="btn sm" onClick={() => setModal({ kind: "pay", row: r })}>
-                    Pay
+          rows={runs.map((r) => {
+            const employee = db.emps.find((item) => item.id === r.employee_id);
+            return {
+              key: r.id,
+              cls: employee?.status === "Inactive" ? "dim" : undefined,
+              cells: [
+                displayPeriod(r.period),
+                <>
+                  <button
+                    type="button"
+                    className="attendance-employee-link"
+                    style={{ color: "#000" }}
+                    onClick={() => setAttendanceEmployee(db.emps.find((employee) => employee.id === r.employee_id))}
+                  >
+                    {employeeDisplayName(r)}
                   </button>
-                )}
-                <button className="btn s sm" onClick={() => setPrintBody({ node: payslip(r) })}>
-                  Payslip
-                </button>
-                {r.paid === 0 && (
-                  <button className="btn s sm" onClick={() => deleteRun(r)}>
-                    Delete
+                  {employee?.status === "Inactive" && <Badge k="d">Inactive</Badge>}
+                </>,
+                r.days_worked == null ? "—" : Q(r.days_worked),
+                P(r.basic_pay),
+                P(r.overtime),
+                P(r.deductions),
+                <b>{P(r.net_pay)}</b>,
+                <Badge k={BK[r.status]}>{r.status}</Badge>,
+                r.paid_on || "—",
+                <div className="row payroll-actions">
+                  {r.status === "Pending" && (
+                    <button className="btn sm" onClick={() => setModal({ kind: "pay", row: r })}>
+                      Pay
+                    </button>
+                  )}
+                  <button className="btn s sm" onClick={() => setPrintBody({ node: payslip(r) })}>
+                    Payslip
                   </button>
-                )}
-              </div>,
-            ],
-          }))}
+                  {r.paid === 0 && (
+                    <button className="btn s sm" onClick={() => deleteRun(r)}>
+                      Delete
+                    </button>
+                  )}
+                </div>,
+              ],
+            };
+          })}
           empty="No Payroll Records."
         />
       </div>
