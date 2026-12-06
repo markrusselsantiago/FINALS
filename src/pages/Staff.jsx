@@ -376,7 +376,6 @@ export default function Staff({ db, user, commit, ask }) {
             </span>
           </div>
           <label className="fl">
-            Account status
             <select
               aria-label="Filter accounts by status"
               value={accountStatusFilter}
@@ -389,7 +388,7 @@ export default function Staff({ db, user, commit, ask }) {
         </div>
         <Table
           className="account-table"
-          cols={[{ label: "Name" }, { label: "Email" }, { label: "Role" }, { label: "Module access" }, { label: "Status" }, { label: "" }]}
+          cols={[{ label: "Name" }, { label: "Role" }, { label: "Module access" }, { label: "Status" }, { label: "" }]}
           rows={filteredAccounts.map((x) => {
             const permissions = (Array.isArray(x.perms) ? x.perms : [])
               .map((permission) => PERMS[permission])
@@ -399,7 +398,6 @@ export default function Staff({ db, user, commit, ask }) {
               cls: x.active ? undefined : "dim",
               cells: [
                 <strong>{x.name}</strong>,
-                x.email,
                 <Badge k={x.role === "owner" ? "i" : ""}>{x.role}</Badge>,
                 x.role === "owner" ? (
                   <Badge k="ok">Full access</Badge>
@@ -429,7 +427,6 @@ export default function Staff({ db, user, commit, ask }) {
           + Add employee
         </button>
         <label className="fl">
-          Employee status
           <select
             aria-label="Filter employees by status"
             value={employeeStatusFilter}

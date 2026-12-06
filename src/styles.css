@@ -402,12 +402,11 @@
   .gai .account-permissions { display: flex; flex-wrap: nowrap; gap: 0.3rem; min-width: 0; overflow: hidden; }
   .gai .account-section .tw { margin-bottom: 0; }
   .gai .account-section th { white-space: nowrap; }
-  .gai table.account-table th:nth-child(1) { width: 17%; }
-  .gai table.account-table th:nth-child(2) { width: 21%; }
-  .gai table.account-table th:nth-child(3) { width: 11%; }
-  .gai table.account-table th:nth-child(4) { width: 29%; }
-  .gai table.account-table th:nth-child(5) { width: 11%; }
-  .gai table.account-table th:nth-child(6) { width: 11%; }
+  .gai table.account-table th:nth-child(1) { width: 25%; }
+  .gai table.account-table th:nth-child(2) { width: 13%; }
+  .gai table.account-table th:nth-child(3) { width: 34%; }
+  .gai table.account-table th:nth-child(4) { width: 14%; }
+  .gai table.account-table th:nth-child(5) { width: 14%; }
   .gai table.account-table td { vertical-align: middle; }
   .gai table.employee-table th:nth-child(1) { width: 8%; }
   .gai table.employee-table th:nth-child(2) { width: 30%; }
