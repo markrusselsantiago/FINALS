@@ -1,36 +1,69 @@
 import "dotenv/config";
-import mysql from "mysql2/promise";
+import pg from "pg";
+
+const { Pool } = pg;
 
 let pool;
+
+function convertPlaceholders(sql) {
+  let index = 0;
+  return sql.replace(/\?/g, () => `$${++index}`);
+}
+
+function wrapConnection(connection) {
+  const wrapped = {
+    query: async (sql, params) => {
+      const converted = convertPlaceholders(sql);
+      const result = await connection.query(converted, params);
+      return [result.rows, result];
+    },
+    execute: async (sql, params) => {
+      const converted = convertPlaceholders(sql);
+      const result = await connection.query(converted, params);
+      return [result.rows, result];
+    },
+    beginTransaction: async () => connection.query("BEGIN"),
+    commit: async () => connection.query("COMMIT"),
+    rollback: async () => connection.query("ROLLBACK"),
+    release: () => connection.release(),
+  };
+  return wrapped;
+}
 
 export function getPool() {
   if (pool) return pool;
 
-  const user = process.env.MYSQL_USER?.trim();
-  if (!user || user === "your_local_mysql_user") {
-    throw new Error("Set MYSQL_USER in backend/.env before connecting to MySQL.");
-  }
-  if (process.env.MYSQL_PASSWORD === "replace_with_your_local_password") {
-    throw new Error("Replace the MYSQL_PASSWORD placeholder in backend/.env before connecting to MySQL.");
-  }
+  const connectionString = process.env.SUPABASE_DB_URL?.trim() || process.env.DATABASE_URL?.trim();
+  const sslMode = process.env.PGSSLMODE?.trim().toLowerCase();
+  const ssl = connectionString || sslMode === "require"
+    ? { rejectUnauthorized: false }
+    : undefined;
 
-  const port = Number(process.env.MYSQL_PORT || 3306);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("MYSQL_PORT must be a valid TCP port.");
-  }
+  pool = new Pool(connectionString
+    ? { connectionString, ssl, max: 10 }
+    : {
+        host: process.env.PGHOST || "localhost",
+        port: Number(process.env.PGPORT || 5432),
+        database: process.env.PGDATABASE || "postgres",
+        user: process.env.PGUSER,
+        password: process.env.PGPASSWORD,
+        ssl,
+        max: 10,
+      });
 
-  pool = mysql.createPool({
-    host: process.env.MYSQL_HOST || "localhost",
-    port,
-    database: process.env.MYSQL_DATABASE || "gai_inventory",
-    user,
-    password: process.env.MYSQL_PASSWORD ?? "",
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    charset: "utf8mb4",
-    dateStrings: true,
-  });
+  const nativeQuery = pool.query.bind(pool);
+  pool.query = async (sql, params) => {
+    const result = await nativeQuery(convertPlaceholders(sql), params);
+    return [result.rows, result];
+  };
+  pool.execute = async (sql, params) => {
+    const result = await nativeQuery(convertPlaceholders(sql), params);
+    return [result.rows, result];
+  };
+  pool.getConnection = async () => {
+    const client = await pool.connect();
+    return wrapConnection(client);
+  };
 
   return pool;
 }

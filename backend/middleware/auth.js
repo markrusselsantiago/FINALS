@@ -21,7 +21,7 @@ export async function requireAuthentication(request, response, next) {
               e.status AS employee_status
        FROM app_users u
        LEFT JOIN employees e ON e.id = u.employee_id
-       WHERE u.id = ?
+       WHERE u.id = $1
        LIMIT 1`,
       [claims.sub],
     );
@@ -31,7 +31,7 @@ export async function requireAuthentication(request, response, next) {
     }
 
     const [permissionRows] = await getPool().execute(
-      "SELECT permission_code FROM app_user_permissions WHERE user_id = ? ORDER BY permission_code",
+      "SELECT permission_code FROM app_user_permissions WHERE user_id = $1 ORDER BY permission_code",
       [account.id],
     );
     request.user = {
