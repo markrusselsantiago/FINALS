@@ -446,20 +446,29 @@ export default function Staff({ db, user, commit, ask }) {
         rows={filteredEmployees.map((e) => ({
           key: e.id,
           cls: e.status === "Inactive" ? "dim" : undefined,
+          ariaLabel: `View attendance history for ${e.name}`,
+          onClick: () => setAttendanceEmployee(e),
+          onKeyDown: (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setAttendanceEmployee(e);
+            }
+          },
           cells: [
             e.emp_no,
-            <button
-              type="button"
-              className="attendance-employee-link"
-              onClick={() => setAttendanceEmployee(e)}
-            >
-              {e.name}
-            </button>,
+            <strong className="employee-row-name">{e.name}</strong>,
             e.contact,
             e.position,
             <Badge k={BK[e.status]}>{e.status}</Badge>,
             P(e.rate),
-            <button type="button" className="btn s sm" onClick={() => setInfoEmployee(e)}>
+            <button
+              type="button"
+              className="btn s sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                setInfoEmployee(e);
+              }}
+            >
               Info
             </button>,
           ],
