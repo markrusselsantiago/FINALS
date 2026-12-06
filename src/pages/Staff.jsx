@@ -138,7 +138,6 @@ function EmployeeInfoDialog({ employee, onClose, onEdit }) {
           <h2>{employee.name}</h2>
           <p className="mu">{employee.emp_no} · {employee.position}</p>
         </div>
-        <button type="button" className="btn s sm" onClick={onClose}>Close</button>
       </div>
       <dl className="employee-info-grid">
         <div><dt>Employee ID</dt><dd>{employee.emp_no || "—"}</dd></div>
