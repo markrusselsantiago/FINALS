@@ -177,6 +177,7 @@ export default function Staff({ db, user, commit, ask }) {
   const [modal, setModal] = useState(null); // { kind: "acct" | "emp", row }
   const [attendanceEmployee, setAttendanceEmployee] = useState(null);
   const [infoEmployee, setInfoEmployee] = useState(null);
+  const [employeeStatusFilter, setEmployeeStatusFilter] = useState("Active");
 
   function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
@@ -345,6 +346,9 @@ export default function Staff({ db, user, commit, ask }) {
   const accountsWithAccess = secretaryAccounts.filter(
     (x) => Array.isArray(x.perms) && x.perms.length > 0,
   ).length;
+  const filteredEmployees = db.emps.filter(
+    (employee) => employee.status === employeeStatusFilter,
+  );
 
   return (
     <>
@@ -415,11 +419,22 @@ export default function Staff({ db, user, commit, ask }) {
         <button className="btn" onClick={() => setModal({ kind: "emp", row: null })}>
           + Add employee
         </button>
+        <label className="fl">
+          Employee status
+          <select
+            aria-label="Filter employees by status"
+            value={employeeStatusFilter}
+            onChange={(event) => setEmployeeStatusFilter(event.target.value)}
+          >
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </label>
       </div>
       <Table
         className="employee-table"
         cols={[{ label: "ID" }, { label: "Name" }, { label: "Contact" }, { label: "Position" }, { label: "Status" }, { label: "Rate", n: true }, { label: "" }]}
-        rows={db.emps.map((e) => ({
+        rows={filteredEmployees.map((e) => ({
           key: e.id,
           cls: e.status === "Inactive" ? "dim" : undefined,
           cells: [
@@ -440,7 +455,7 @@ export default function Staff({ db, user, commit, ask }) {
             </button>,
           ],
         }))}
-        empty="No Employees."
+        empty={`No ${employeeStatusFilter.toLowerCase()} employees.`}
       />
 
       {modal?.kind === "acct" && (
