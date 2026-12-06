@@ -351,7 +351,7 @@ export default function Staff({ db, user, commit, ask }) {
       <section className="account-section">
         <div className="panel-heading account-heading">
           <div>
-            <p className="panel-kicker">Employees · Access Management</p>
+            <p className="panel-kicker">Access Management</p>
             <h2>Staff Accounts</h2>
           </div>
           <div className="bar account-tools">
@@ -422,7 +422,7 @@ export default function Staff({ db, user, commit, ask }) {
 
       <div className="panel-heading employee-records-heading">
         <div>
-          <p className="panel-kicker">Employees · Payroll</p>
+          <p className="panel-kicker">Payroll</p>
           <h2>Employee Records</h2>
         </div>
       </div>
