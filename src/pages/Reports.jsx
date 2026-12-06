@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { Badge, Stats, Table } from "../lib/ui.jsx";
 import { BK, CATS, CO, P, PWhole, Q, categoryName, exportCsv, minStockLevel, sum, unitLabel } from "../lib/core.js";
+import { itemFromMovement } from "../lib/inventory-items.js";
 
 export default function Reports({ db }) {
   const [draft, setDraft] = useState({ rc: "", rt: "", rf: "", rto: "" });
   const [applied, setApplied] = useState({ rc: "", rt: "", rf: "", rto: "" });
   const setD = (k) => (e) => setDraft({ ...draft, [k]: e.target.value });
 
-  const itemOf = (id) => db.items.find((i) => i.id == id) || {};
+  const itemOf = (movement) => itemFromMovement(movement, db.items);
   const day = (t) => t.at.slice(0, 10);
   const f = applied;
 
   const T = db.tx.filter((t) => {
-    const i = itemOf(t.item_id);
+    const i = itemOf(t);
     return (!f.rc || categoryName(i.category) === f.rc) && (!f.rt || t.type === f.rt) && (!f.rf || day(t) >= f.rf) && (!f.rto || day(t) <= f.rto);
   });
   const items = db.items.filter((i) => !i.archived && (!f.rc || categoryName(i.category) === f.rc));
@@ -21,8 +22,9 @@ export default function Reports({ db }) {
     const l = items.filter((i) => categoryName(i.category) === k);
     return [k, l.length, sum(l, (i) => i.quantity), sum(l, (i) => i.quantity * i.cost_price), sum(l, (i) => i.quantity * i.selling_price)];
   });
-  const tin = T.filter((t) => t.type === "in");
-  const tout = T.filter((t) => t.type === "out");
+  const totalPayroll = sum(db.runs, (run) => run.net_pay);
+  const payrollPaid = sum(db.pays, (payment) => payment.amount);
+  const payrollBalance = Math.max(0, totalPayroll - payrollPaid);
 
   const days = [...new Set(T.map(day))].sort().slice(-30);
   const val = (d, y) => sum(T.filter((t) => day(t) === d && t.type === y), (t) => t.quantity);
@@ -37,7 +39,7 @@ export default function Reports({ db }) {
       <header className="page-intro reports-intro">
         <div>
           <p className="page-eyebrow">Analytics</p>
-          <h2>Inventory &amp; movement reports</h2>
+          <h2>Inventory &amp; payroll reports</h2>
         </div>
         <div className="report-period-note">
           <span>Showing</span>
@@ -93,8 +95,8 @@ export default function Reports({ db }) {
                 exportCsv("transactions.csv", [
                   ["Date", "Type", "Code", "Item", "Category", "Quantity", "Unit", "Unit cost", "Unit selling price", "Reason", "Supplier", "Project", "Staff"],
                   ...T.map((t) => {
-                    const i = itemOf(t.item_id);
-                    return [t.at, t.type, i.code, i.name, categoryName(i.category), t.quantity, t.unit, t.unit_cost, t.unit_price, t.reason, t.supplier, t.project_ref, t.user];
+                    const i = itemOf(t);
+                    return [t.at, t.type, i.code, i.name, categoryName(i.category), t.quantity, unitLabel(t.unit), t.unit_cost, t.unit_price, t.reason, t.supplier, t.project_ref, t.user];
                   }),
                 ])
               }
@@ -103,7 +105,7 @@ export default function Reports({ db }) {
             </button>
             <button
               className="btn s"
-              onClick={() => exportCsv("inventory-valuation.csv", [["Category", "Items", "Quantity", "Cost value", "Selling value"], ...V])}
+              onClick={() => exportCsv("inventory-valuation.csv", [["Category", "Items", "Quantity", "Cost value"], ...V.map((v) => v.slice(0, 4))])}
             >
               Export inventory
             </button>
@@ -115,16 +117,15 @@ export default function Reports({ db }) {
       </section>
 
       <div className="po">
-        <h2>{`${CO.name} — Inventory report (${new Date().toLocaleDateString()})`}</h2>
+        <h2>{`${CO.name} — Inventory & payroll report (${new Date().toLocaleDateString()})`}</h2>
       </div>
 
       <div className="report-stats">
         <Stats
           items={[
             ["Inventory value", PWhole(sum(V, (v) => v[3]))],
-            ["Inventory value", PWhole(sum(V, (v) => v[4]))],
-            ["Purchases / stock in", PWhole(sum(tin, (t) => t.quantity * t.unit_cost))],
-            ["Stock out", PWhole(sum(tout, (t) => t.quantity * t.unit_price))],
+            ["Total payroll", PWhole(totalPayroll)],
+            ["Salary still due", PWhole(payrollBalance)],
             ["Low-stock items", low.length, "w"],
           ]}
         />
@@ -174,8 +175,8 @@ export default function Reports({ db }) {
             </div>
           </div>
           <Table
-            cols={[{ label: "Category" }, { label: "Items", n: true }, { label: "Cost value", n: true }, { label: "Selling value", n: true }]}
-            rows={V.map((v) => ({ cells: [v[0], v[1], P(v[3]), P(v[4])] }))}
+            cols={[{ label: "Category" }, { label: "Items", n: true }, { label: "Cost value", n: true }]}
+            rows={V.map((v) => ({ cells: [v[0], v[1], P(v[3])] }))}
             empty="No inventory yet."
           />
         </section>
@@ -221,7 +222,7 @@ export default function Reports({ db }) {
             { label: "Reason" }, { label: "Project" }, { label: "Staff" },
           ]}
           rows={T.slice(0, 2000).map((t) => {
-            const i = itemOf(t.item_id);
+            const i = itemOf(t);
             return {
               key: t.id,
               cells: [

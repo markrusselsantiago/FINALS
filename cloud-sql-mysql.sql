@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS employees (
   last_name VARCHAR(60) NOT NULL,
   full_name VARCHAR(180) NOT NULL,
   contact VARCHAR(30) NOT NULL,
+  address VARCHAR(240) NOT NULL DEFAULT '',
   position VARCHAR(100) NOT NULL,
   status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
   pay_type ENUM('daily') NOT NULL DEFAULT 'daily',
@@ -63,8 +64,10 @@ CREATE TABLE IF NOT EXISTS inventory_items (
   name VARCHAR(120) NOT NULL,
   category ENUM('Aluminum', 'Glass', 'Accessories', 'Others') NOT NULL,
   item_type VARCHAR(120) NULL,
+  description VARCHAR(200) NULL,
   color VARCHAR(80) NULL,
-  thickness_mm DECIMAL(8, 2) NULL,
+  thickness_value DECIMAL(8, 4) NULL,
+  thickness_unit ENUM('mm', 'in') NULL,
   unit VARCHAR(24) NOT NULL,
   quantity DECIMAL(15, 4) NOT NULL DEFAULT 0,
   min_stock DECIMAL(15, 4) NOT NULL DEFAULT 10,
@@ -81,7 +84,8 @@ CREATE TABLE IF NOT EXISTS inventory_items (
 
 CREATE TABLE IF NOT EXISTS stock_movements (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  item_id BIGINT UNSIGNED NOT NULL,
+  item_id BIGINT UNSIGNED NULL,
+  item_snapshot JSON NULL,
   movement_type ENUM('in', 'out') NOT NULL,
   quantity DECIMAL(15, 4) NOT NULL,
   unit VARCHAR(24) NOT NULL,
@@ -98,7 +102,7 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   KEY idx_stock_movements_type_time (movement_type, movement_at),
   CONSTRAINT fk_stock_movements_item
     FOREIGN KEY (item_id) REFERENCES inventory_items (id)
-    ON DELETE RESTRICT,
+    ON DELETE SET NULL,
   CONSTRAINT fk_stock_movements_user
     FOREIGN KEY (created_by_user_id) REFERENCES app_users (id)
     ON DELETE SET NULL
@@ -128,6 +132,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   employee_id BIGINT UNSIGNED NOT NULL,
   attendance_date DATE NOT NULL,
   status ENUM('present', 'half_day', 'absent') NOT NULL,
+  deduction DECIMAL(12, 2) NOT NULL DEFAULT 0,
   created_by_user_id BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -156,6 +161,7 @@ CREATE TABLE IF NOT EXISTS payroll_runs (
   overtime DECIMAL(12, 2) NOT NULL DEFAULT 0,
   allowances DECIMAL(12, 2) NOT NULL DEFAULT 0,
   deductions DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  attendance_deductions DECIMAL(12, 2) NOT NULL DEFAULT 0,
   net_pay DECIMAL(12, 2) NOT NULL DEFAULT 0,
   created_by_user_id BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -270,7 +276,7 @@ SET first_name = ?, middle_name = ?, last_name = ?, full_name = ?,
 WHERE id = ?;
 
 -- List inventory with the app's low-stock threshold (minimum 10).
-SELECT id, code, name, category, item_type, color, thickness_mm, unit,
+SELECT id, code, name, category, item_type, color, thickness_value, thickness_unit, unit,
        quantity, min_stock, cost_price, selling_price, is_archived,
        CASE
          WHEN quantity <= 0 THEN 'Out of stock'
@@ -285,12 +291,12 @@ ORDER BY id ASC;
 -- Add or edit an inventory item. For a new item, set quantity to zero first;
 -- record any opening balance using the stock-in transaction below.
 INSERT INTO inventory_items (
-  code, name, category, item_type, color, thickness_mm, unit,
+  code, name, category, item_type, color, thickness_value, thickness_unit, unit,
   quantity, min_stock, cost_price, selling_price, is_archived
-) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0);
 
 UPDATE inventory_items
-SET name = ?, category = ?, item_type = ?, color = ?, thickness_mm = ?,
+SET name = ?, category = ?, item_type = ?, color = ?, thickness_value = ?, thickness_unit = ?,
     unit = ?, min_stock = ?, cost_price = ?, selling_price = ?
 WHERE id = ?;
 

@@ -1,3 +1,11 @@
+import {
+  apiConfigured,
+  apiGetCurrentUser,
+  apiGetMigrationStatus,
+  apiGetState,
+  apiSaveState,
+} from "./api.js";
+
 export const KEY = "gai-prototype-v1";
 export const SESSION_MS = 288e5;
 
@@ -16,7 +24,6 @@ export const ALUMINUM_TYPES = [
   "Mullion Series",
   "Grill Designs",
   "Secondary Sections",
-  "Other Profile",
 ];
 export const ACCESSORY_TYPES = [
   "Rollers",
@@ -35,7 +42,6 @@ export const ACCESSORY_TYPES = [
   "Glazing",
   "Fasteners",
   "Tools",
-  "Other accessory",
 ];
 export const ALUMINUM_COLORS = [
   "Wood 1",
@@ -51,7 +57,7 @@ export const GLASS_COLORS = ["Brown", "Smoke", "Reflective", "Clear"];
 export const ACCESSORY_COLORS = ["White", "Black", "Silver", "Brown"];
 export const UNITS = ["piece", "meter", "feet", "sheet", "box", "roll", "tube", "set", "liter", "kilogram", "other"];
 export const DEFAULT_UNIT_BY_CATEGORY = {
-  Glass: "sheet",
+  Glass: "piece",
   Aluminum: "piece",
   Accessories: "piece",
   Others: "piece",
@@ -82,6 +88,7 @@ export const PWhole = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { ma
 export const Q = (n) => Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 4 });
 export const unitLabel = (unit) => {
   const value = String(unit ?? "");
+  if (["piece", "pcs"].includes(value.toLowerCase())) return "pcs";
   return value ? value[0].toUpperCase() + value.slice(1) : "";
 };
 export const minStockLevel = (item) => Math.max(10, Number(item?.min_stock) || 0);
@@ -137,6 +144,7 @@ function createEmptyDatabase() {
     tx: [],
     session: null,
     theme: "light",
+    glassThicknessUnitVersion: 1,
     secretaryAccessVersion: 1,
     runs: [],
     pays: [],
@@ -153,7 +161,9 @@ function createEmptyDatabase() {
 const IDB_NAME = "nicks-glass-aluminum-local";
 const IDB_STORE = "app-state";
 const IDB_RECORD_KEY = "current";
+const GLASS_THICKNESS_UNIT_VERSION = 1;
 let databasePromise = null;
+let apiRevision = null;
 
 function openLocalDatabase() {
   if (!globalThis.indexedDB) throw new Error("This browser does not support local database storage.");
@@ -191,7 +201,26 @@ function transactionCompletion(transaction) {
   });
 }
 
-export async function loadDB() {
+function migrateGlassThicknessToInches(db) {
+  const items = (db.items || []).map((item) => {
+    if (categoryName(item.category) !== "Glass") return item;
+    const nameMatch = /\b(\d+(?:\.\d+)?)\s*mm\b/i.exec(item.name || "");
+    const storedThickness = item.thickness === "" || item.thickness == null ? NaN : Number(item.thickness);
+    const millimeters = Number.isFinite(storedThickness)
+      ? storedThickness
+      : nameMatch
+        ? Number(nameMatch[1])
+        : NaN;
+    if (!Number.isFinite(millimeters)) return item;
+
+    const inches = Math.round((millimeters / 25.4) * 10000) / 10000;
+    const name = nameMatch ? item.name.replace(nameMatch[0], `${inches} in`) : item.name;
+    return { ...item, thickness: inches, ...(name !== item.name ? { name } : {}) };
+  });
+  return { ...db, items, glassThicknessUnitVersion: GLASS_THICKNESS_UNIT_VERSION };
+}
+
+export async function loadLocalDB() {
   const localDatabase = await openLocalDatabase();
   const transaction = localDatabase.transaction(IDB_STORE, "readonly");
   const completed = transactionCompletion(transaction);
@@ -207,6 +236,10 @@ export async function loadDB() {
   let changed = false;
   if (!db) {
     db = createEmptyDatabase();
+    changed = true;
+  }
+  if (db.glassThicknessUnitVersion !== GLASS_THICKNESS_UNIT_VERSION) {
+    db = migrateGlassThicknessToInches(db);
     changed = true;
   }
   if (Array.isArray(db.emps)) {
@@ -233,13 +266,40 @@ export async function loadDB() {
     db = synchronized;
     changed = true;
   }
-  if (changed) await saveDB(db);
+  if (changed) await saveLocalDB(db);
   try {
     localStorage.removeItem(KEY);
   } catch (error) {
     throw new Error(`Could not clear the previous app data: ${error.message}`);
   }
   return db;
+}
+
+export async function loadDB() {
+  if (!apiConfigured) return loadLocalDB();
+  try {
+    const { user } = await apiGetCurrentUser();
+    const migration = await apiGetMigrationStatus();
+    if (!migration.complete) {
+      apiRevision = null;
+      return { ...(await loadLocalDB()), session: null };
+    }
+
+    const remote = await apiGetState();
+    apiRevision = Number(remote.revision);
+    return {
+      ...remote.data,
+      revision: apiRevision,
+      session: remote.data.session || {
+        uid: user.id,
+        exp: Date.now() + SESSION_MS,
+      },
+    };
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    apiRevision = null;
+    return { ...(await loadLocalDB()), session: null };
+  }
 }
 
 export function synchronizeSecretaryEmployees(db) {
@@ -295,12 +355,25 @@ export function synchronizeSecretaryEmployees(db) {
   return { ...db, users: nextAccounts, emps: nextEmployees };
 }
 
-export async function saveDB(db) {
+async function saveLocalDB(db) {
   const localDatabase = await openLocalDatabase();
   const transaction = localDatabase.transaction(IDB_STORE, "readwrite");
   const completed = transactionCompletion(transaction);
   transaction.objectStore(IDB_STORE).put(db, IDB_RECORD_KEY);
   await completed;
+}
+
+export async function saveDB(db) {
+  let stateToCache = db;
+  if (apiConfigured && db.session?.uid) {
+    if (!Number.isSafeInteger(apiRevision)) {
+      throw new Error("The current database revision is unavailable. Reload the page before saving.");
+    }
+    const result = await apiSaveState(db, apiRevision);
+    apiRevision = result.revision;
+    stateToCache = { ...db, revision: apiRevision };
+  }
+  await saveLocalDB(stateToCache);
 }
 
 export function canAccessSystem(user) {

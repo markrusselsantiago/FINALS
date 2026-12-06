@@ -1,6 +1,6 @@
 import { Badge, Stats, Table } from "../lib/ui.jsx";
 import { BK, CATS, PCompact, PWhole, Q, can, categoryName, minStockLevel, sum, today, unitLabel } from "../lib/core.js";
-import { itemDetails, primaryItem } from "../lib/inventory-items.js";
+import { itemDetails, itemFromMovement, primaryItem } from "../lib/inventory-items.js";
 
 export default function Dashboard({ db, user }) {
   const canView = (permission) => can(user, permission);
@@ -11,7 +11,7 @@ export default function Dashboard({ db, user }) {
   const payments = db.pays || [];
   const inquiries = db.inq || [];
   const activities = db.act || [];
-  const itemOf = (id) => items.find((item) => item.id == id) || {};
+  const itemOf = (movement) => itemFromMovement(movement, items);
 
   const activeItems = items.filter((item) => !item.archived);
   const outOfStock = activeItems.filter((item) => item.quantity <= 0);
@@ -198,7 +198,7 @@ export default function Dashboard({ db, user }) {
               { label: "Recorded By" },
             ]}
             rows={recentMovements.map((movement) => {
-              const item = itemOf(movement.item_id);
+              const item = itemOf(movement);
               return {
                 key: movement.id,
                 cells: [

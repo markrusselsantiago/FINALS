@@ -1,0 +1,61 @@
+const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+export const apiConfigured = Boolean(API_BASE);
+
+async function request(path, { method = "GET", body } = {}) {
+  const headers = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET") headers["X-Requested-With"] = "XMLHttpRequest";
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      credentials: "include",
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  } catch (error) {
+    throw new Error(`Could not connect to the MySQL API. Check that the backend is running: ${error.message}`);
+  }
+
+  if (response.status === 204) return null;
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload.error || `The API request failed with status ${response.status}.`);
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+export function apiLogin(email, password) {
+  return request("/auth/login", { method: "POST", body: { email, password } });
+}
+
+export function apiGetCurrentUser() {
+  return request("/auth/me");
+}
+
+export function apiLogout() {
+  return request("/auth/logout", { method: "POST" });
+}
+
+export function apiGetMigrationStatus() {
+  return request("/state/migration");
+}
+
+export function apiImportLegacyState(data) {
+  return request("/state/migration", { method: "POST", body: { data } });
+}
+
+export function apiGetState() {
+  return request("/state");
+}
+
+export function apiSaveState(data, expectedRevision) {
+  return request("/state", {
+    method: "PUT",
+    body: { data, expectedRevision },
+  });
+}

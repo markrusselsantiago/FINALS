@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { ModuleHeading, Sidebar } from "../lib/shell.jsx";
 import { Badge, Table } from "../lib/ui.jsx";
+import { apiConfigured, apiLogout } from "../lib/api.js";
 import { applyTheme, can, canAccessSystem, loadDB, saveDB } from "../lib/core.js";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
 
@@ -150,7 +151,7 @@ export default function Inquiries() {
 
   async function logout() {
     if (!window.confirm("Log out of the system?")) return;
-    const nextDatabase = {
+    const loggedOutDatabase = {
       ...database,
       act: [
         {
@@ -161,8 +162,17 @@ export default function Inquiries() {
         },
         ...(database.act || []),
       ].slice(0, 300),
-      session: null,
     };
+    const nextDatabase = { ...loggedOutDatabase, session: null };
+    if (apiConfigured) {
+      if (!(await persist(loggedOutDatabase))) return;
+      try {
+        await apiLogout();
+      } catch (error) {
+        setInitialError(`Could not sign out from the API: ${error.message}`);
+        return;
+      }
+    }
     if (await persist(nextDatabase)) {
       window.location.replace("#/login");
     }

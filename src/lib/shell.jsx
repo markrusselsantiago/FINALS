@@ -18,7 +18,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { CO, SESSION_MS, applyTheme, can, canAccessSystem, hash, loadDB, saveDB, sessionUser, withLog } from "./core.js";
+import { apiConfigured, apiGetCurrentUser, apiGetMigrationStatus, apiImportLegacyState, apiLogin, apiLogout } from "./api.js";
+import { CO, SESSION_MS, applyTheme, can, canAccessSystem, download, hash, loadDB, loadLocalDB, saveDB, sessionUser, withLog } from "./core.js";
 import { Logo, useConfirm } from "./ui.jsx";
 import { toast } from "./toast.jsx";
 
@@ -88,6 +89,10 @@ const pageIcons = {
 function LoginForm() {
   const [message, setMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [migration, setMigration] = useState(null);
+  const [backupSaved, setBackupSaved] = useState(false);
+  const [migrationBusy, setMigrationBusy] = useState(false);
+  const [migrationError, setMigrationError] = useState("");
   const fails = useRef({});
 
   async function submit(e) {
@@ -99,6 +104,21 @@ function LoginForm() {
     if (recent.length >= 8) return setMessage("Too many failed attempts. Please wait 15 minutes.");
 
     try {
+      if (apiConfigured) {
+        await apiLogin(email, form.password.value);
+        const { user } = await apiGetCurrentUser();
+        const status = await apiGetMigrationStatus();
+        if (!status.complete) {
+          setMigration({ user, localData: await loadLocalDB() });
+          setMessage("");
+          return;
+        }
+        const db = await loadDB();
+        applyTheme(db.theme || "light");
+        window.location.hash = "#/dashboard";
+        return;
+      }
+
       const db = await loadDB();
       const user = db.users.find((x) => x.email === email && x.active && canAccessSystem(x));
       if (!user || !user.pw || user.pw !== hash(form.password.value)) {
@@ -110,7 +130,34 @@ function LoginForm() {
       );
       window.location.hash = "#/dashboard";
     } catch (error) {
-      setMessage(`Could not access the local database: ${error.message}`);
+      setMessage(error.status === 401 ? "Incorrect email or password." : error.message);
+    }
+  }
+
+  async function beginMigration() {
+    if (!migration || migration.user.role !== "owner" || !backupSaved || migrationBusy) return;
+    setMigrationBusy(true);
+    setMigrationError("");
+    try {
+      await apiImportLegacyState(migration.localData);
+      const db = await loadDB();
+      applyTheme(db.theme || "light");
+      window.location.hash = "#/dashboard";
+    } catch (error) {
+      setMigrationError(error.message);
+    } finally {
+      setMigrationBusy(false);
+    }
+  }
+
+  async function switchMigrationAccount() {
+    try {
+      await apiLogout();
+      setMigration(null);
+      setBackupSaved(false);
+      setMigrationError("");
+    } catch (error) {
+      setMigrationError(error.message);
     }
   }
 
@@ -122,33 +169,86 @@ function LoginForm() {
           <h1>Nicks Inventory System</h1>
           <p>Aluminum &amp; Glass Fabrication</p>
         </header>
-        {message && <div className="msg">{message}</div>}
-        <form onSubmit={submit}>
-          <div className="fg !grid-cols-1">
-            <label className="fl">
-              Email
-              <input name="email" type="email" />
-            </label>
-            <label className="fl">
-              Password
-              <span className="login-password-field">
-                <input name="password" type={showPassword ? "text" : "password"} />
-                <button
-                  type="button"
-                  className="login-password-toggle"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((visible) => !visible)}
-                >
-                  {showPassword ? <Eye aria-hidden="true" size={18} /> : <EyeOff aria-hidden="true" size={18} />}
-                </button>
-              </span>
-            </label>
+        {migration ? (
+          <div>
+            <p>Signed in as {migration.user.email}.</p>
+            {migration.user.role !== "owner" ? (
+              <>
+                <div className="msg">Only the system owner can migrate the existing browser data. Sign out and sign in with the owner account.</div>
+                <button type="button" className="btn s w-full" onClick={switchMigrationAccount}>Sign out</button>
+              </>
+            ) : (
+              <>
+                <p>Before importing, download a backup of this browser's IndexedDB data. The file contains account records and legacy password hashes; keep it private.</p>
+                <p>
+                  Local records: {migration.localData.items.length} inventory items, {migration.localData.tx.length} stock movements, {migration.localData.emps.length} employees, {migration.localData.inq.length} inquiries.
+                </p>
+                {migrationError && <div className="msg">{migrationError}</div>}
+                <p>
+                  <button
+                    type="button"
+                    className="btn s w-full"
+                    onClick={() => {
+                      const backup = {
+                        exportedAt: new Date().toISOString(),
+                        application: "Glass & Aluminum Management System",
+                        data: migration.localData,
+                      };
+                      download(
+                        `gai-indexeddb-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+                        JSON.stringify(backup, null, 2),
+                        "application/json",
+                      );
+                      setBackupSaved(true);
+                    }}
+                  >
+                    Download IndexedDB backup
+                  </button>
+                </p>
+                <p>
+                  <button
+                    type="button"
+                    className="btn w-full"
+                    disabled={!backupSaved || migrationBusy}
+                    onClick={beginMigration}
+                  >
+                    {migrationBusy ? "Migrating data…" : "Import backup into MySQL"}
+                  </button>
+                </p>
+              </>
+            )}
           </div>
-          <p>
-            <button className="btn w-full">Sign in</button>
-          </p>
-        </form>
+        ) : (
+          <>
+            {message && <div className="msg">{message}</div>}
+            <form onSubmit={submit}>
+              <div className="fg !grid-cols-1">
+                <label className="fl">
+                  Email
+                  <input name="email" type="email" required />
+                </label>
+                <label className="fl">
+                  Password
+                  <span className="login-password-field">
+                    <input name="password" type={showPassword ? "text" : "password"} required />
+                    <button
+                      type="button"
+                      className="login-password-toggle"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? <Eye aria-hidden="true" size={18} /> : <EyeOff aria-hidden="true" size={18} />}
+                    </button>
+                  </span>
+                </label>
+              </div>
+              <p>
+                <button className="btn w-full">Sign in</button>
+              </p>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
@@ -304,7 +404,14 @@ export function createModulePage(pageKey, Content) {
     async function logout() {
       if (!(await ask("Log out of the system?", "Log out"))) return;
       try {
-        await commit({ ...withLog(db, user, "LOGOUT"), session: null });
+        if (apiConfigured) {
+          const next = withLog(db, user, "LOGOUT");
+          await commit(next);
+          await apiLogout();
+          await commit({ ...next, session: null });
+        } else {
+          await commit({ ...withLog(db, user, "LOGOUT"), session: null });
+        }
       } catch (error) {
         toast(`Could not save your changes: ${error.message}`, "error");
       }

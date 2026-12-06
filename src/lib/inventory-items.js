@@ -42,8 +42,10 @@ export function itemThickness(item) {
   if (!item) return "";
   if (item.thickness !== undefined && item.thickness !== null && item.thickness !== "") return item.thickness;
   if (categoryName(item.category) !== "Glass") return "";
-  const match = /\b(\d+(?:\.\d+)?)\s*mm\b/i.exec(item.name || "");
-  return match ? Number(match[1]) : "";
+  const inchesMatch = /\b(\d+(?:\.\d+)?)\s*(?:in(?:ches)?\b|")/i.exec(item.name || "");
+  if (inchesMatch) return Number(inchesMatch[1]);
+  const millimetersMatch = /\b(\d+(?:\.\d+)?)\s*mm\b/i.exec(item.name || "");
+  return millimetersMatch ? Number(millimetersMatch[1]) / 25.4 : "";
 }
 
 export function itemColor(item) {
@@ -86,6 +88,38 @@ export function itemType(item) {
   return matches.find(([pattern]) => pattern.test(name))?.[1] || "";
 }
 
+export function sameInventoryDetails(item, candidate) {
+  if (!item || !candidate || categoryName(item.category) !== categoryName(candidate.category)) return false;
+  const category = categoryName(candidate.category);
+  const normalize = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (
+    normalize(item.unit) !== normalize(candidate.unit) ||
+    Number(item.cost_price) !== Number(candidate.cost_price)
+  )
+    return false;
+
+  const sameOptionalNumber = (left, right) => {
+    const leftMissing = left === "" || left == null;
+    const rightMissing = right === "" || right == null;
+    return leftMissing === rightMissing && (leftMissing || Number(left) === Number(right));
+  };
+  const itemTypeValue = (value) =>
+    itemType(value) ||
+    (category === "Aluminum" ? itemType({ category, type: value.name }) || value.name : "");
+  const sameType = normalize(itemTypeValue(item)) === normalize(itemTypeValue(candidate));
+  const sameColor =
+    normalize(itemColor(item)) === normalize(itemColor({ category, color: candidate.color }));
+
+  if (category === "Aluminum")
+    return sameType && sameColor && normalize(item.description) === normalize(candidate.description);
+  if (category === "Glass")
+    return sameColor && sameOptionalNumber(itemThickness(item), candidate.thickness);
+  if (category === "Accessories")
+    return sameType && normalize(item.color) === normalize(candidate.color) &&
+      sameOptionalNumber(item.thickness, candidate.thickness);
+  return normalize(item.name) === normalize(candidate.name);
+}
+
 export function primaryItem(item) {
   const category = categoryName(item.category);
   if (category === "Aluminum") return itemType(item) || "Series not set";
@@ -99,9 +133,12 @@ export function itemDetails(item, includeLabels = false) {
   const color = itemColor(item);
   const thickness = itemThickness(item);
   const thicknessText = thickness === "" ? "" : `${Q(thickness)} mm`;
+  const glassThicknessText = thickness === "" ? "" : `${Q(thickness)} in`;
   if (category === "Aluminum") return includeLabels ? `Color: ${color || "not set"}` : color || "Color not set";
   if (category === "Glass")
-    return includeLabels ? `Thickness: ${thicknessText || "not set"}` : thicknessText || "Thickness not set";
+    return includeLabels
+      ? `Thickness: ${glassThicknessText || "not set"}`
+      : glassThicknessText || "Thickness not set";
   if (category === "Accessories") {
     const details = [
       color && (includeLabels ? `Color: ${color}` : color),
@@ -114,4 +151,8 @@ export function itemDetails(item, includeLabels = false) {
     thicknessText && (includeLabels ? `Thickness: ${thicknessText}` : thicknessText),
   ].filter(Boolean);
   return details.length ? details.join(" · ") : "—";
+}
+
+export function itemFromMovement(movement, items) {
+  return items.find((item) => item.id == movement.item_id) || movement.item_snapshot || {};
 }

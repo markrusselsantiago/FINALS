@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Badge, Table } from "../lib/ui.jsx";
 import { BK, CATS, Q, R4, bad, categoryName, nid, now, num, str, unitLabel, withLog } from "../lib/core.js";
-import { itemDetails, primaryItem } from "../lib/inventory-items.js";
+import { itemDetails, itemFromMovement, primaryItem } from "../lib/inventory-items.js";
 import { toast } from "../lib/toast.jsx";
 
 export default function Transactions({ db, user, commit, ask }) {
   const [form, setForm] = useState({
     type: "in",
-    itemCategory: "",
+    itemCategory: "ALU",
     itemId: "",
     quantity: "",
     supplier: "",
@@ -16,27 +16,32 @@ export default function Transactions({ db, user, commit, ask }) {
   const [filters, setFilters] = useState({ type: "", category: "", from: "", to: "", find: "" });
 
   const out = form.type === "out";
-  const item = db.items.find((i) => i.id == form.itemId);
-  const hint = item
-    ? `Currently in stock: ${Q(item.quantity)} ${unitLabel(item.unit)}${out ? ". You cannot take out more than this." : "."}`
-    : "";
   const options = db.items
     .filter((i) => !i.archived)
     .sort((a, b) => a.name.localeCompare(b.name));
   const categoryOptions = options.filter((i) => {
     const category = categoryName(i.category);
-    return form.itemCategory === "ALU"
+    const matchesCategory = form.itemCategory === "ALU"
       ? category === "Aluminum"
       : form.itemCategory === "GLS"
         ? category === "Glass"
         : form.itemCategory === "ACC" && (category === "Accessories" || category === "Others");
+    return matchesCategory && (!out || Number(i.quantity) > 0);
   });
+  const selectedItemId = categoryOptions.some((i) => String(i.id) === String(form.itemId))
+    ? String(form.itemId)
+    : String(categoryOptions[0]?.id ?? "");
+  const item = db.items.find((i) => String(i.id) === selectedItemId);
+  const quantityUnit = form.itemCategory === "GLS" ? "pcs" : item ? unitLabel(item.unit) : "";
+  const hint = item
+    ? `Currently in stock: ${Q(item.quantity)} ${quantityUnit}.`
+    : "";
 
   async function submit(e) {
     e.preventDefault();
     setMessage("");
     try {
-      const it = db.items.find((i) => i.id == form.itemId);
+      const it = db.items.find((i) => String(i.id) === selectedItemId);
       if (!it) bad("Please choose an item.");
       const qty = num(form.quantity, "Quantity", 0.0001);
       const supplier = out ? "" : str(form.supplier, "Supplier", 120, 0);
@@ -61,7 +66,7 @@ export default function Transactions({ db, user, commit, ask }) {
           },
           user,
           out ? "STOCK_OUT" : "STOCK_IN",
-          `${qty} ${it.unit} ${it.code}`,
+          `${qty} ${unitLabel(it.unit)} ${it.code}`,
         ),
       );
       toast("Movement recorded.", "ok");
@@ -73,7 +78,7 @@ export default function Transactions({ db, user, commit, ask }) {
 
   const q = filters.find.trim().toLowerCase();
   const rows = db.tx.filter((t) => {
-    const it = db.items.find((i) => i.id == t.item_id) || {};
+    const it = itemFromMovement(t, db.items);
     return (
       (!filters.type || t.type === filters.type) &&
       (!filters.category || categoryName(it.category) === filters.category) &&
@@ -92,8 +97,16 @@ export default function Transactions({ db, user, commit, ask }) {
     <>
       <div className="card mb-4">
         <h2>Record a Stock Movement</h2>
-        {message && <div className="msg">{message}</div>}
-        <form onSubmit={submit}>
+        {message && (
+          <div
+            key={message}
+            className="msg stock-movement-message"
+            onAnimationEnd={() => setMessage("")}
+          >
+            {message}
+          </div>
+        )}
+        <form className="stock-movement-form" onSubmit={submit}>
           <div className="fg">
             <label className="fl">
               Movement
@@ -117,29 +130,31 @@ export default function Transactions({ db, user, commit, ask }) {
                 value={form.itemCategory}
                 onChange={(e) => setForm({ ...form, itemCategory: e.target.value, itemId: "" })}
               >
-                <option value="">Choose a Category…</option>
-                <option value="ALU">ALU</option>
-                <option value="GLS">GLS</option>
-                <option value="ACC">ACC</option>
+                <option value="ALU">Aluminum</option>
+                <option value="GLS">Glass</option>
+                <option value="ACC">Accessories</option>
               </select>
             </label>
             <label className="fl">
               Item Code *
               <select
-                disabled={!form.itemCategory}
-                value={form.itemId}
+                disabled={!form.itemCategory || (out && categoryOptions.length === 0)}
+                value={selectedItemId}
                 onChange={(e) => setForm({ ...form, itemId: e.target.value })}
               >
-                <option value="">Choose an Item Code…</option>
-                {categoryOptions.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.code} — {i.name}
-                  </option>
-                ))}
+                {out && form.itemCategory && categoryOptions.length === 0 ? (
+                  <option value="">No available stock</option>
+                ) : (
+                  categoryOptions.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.code} — {i.name}
+                    </option>
+                  ))
+                )}
               </select>
             </label>
-            <label className="fl">
-              {`Quantity${item ? " (" + unitLabel(item.unit) + ")" : ""} *`}
+            <label className="fl stock-quantity-field">
+              {`Quantity${quantityUnit ? " (" + quantityUnit + ")" : ""} *`}
               <input
                 type="number"
                 min="0"
@@ -147,19 +162,20 @@ export default function Transactions({ db, user, commit, ask }) {
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: e.target.value })}
               />
+              {hint && <span className="mu stock-quantity-stock">{hint}</span>}
             </label>
-            <label className="fl">
-              Supplier / Source
-              <input
-                disabled={out}
-                maxLength={120}
-                value={form.supplier}
-                onChange={(e) => setForm({ ...form, supplier: e.target.value })}
-              />
-            </label>
+            {!out && (
+              <label className="fl">
+                Supplier / Source
+                <input
+                  maxLength={120}
+                  value={form.supplier}
+                  onChange={(e) => setForm({ ...form, supplier: e.target.value })}
+                />
+              </label>
+            )}
           </div>
-          <p className="mu">{hint}</p>
-          <button className="btn">Save Movement</button>
+          <button className="btn stock-movement-submit">Save Movement</button>
         </form>
       </div>
 
@@ -239,7 +255,7 @@ export default function Transactions({ db, user, commit, ask }) {
           { label: "Recorded By" },
         ]}
         rows={rows.slice(0, 1000).map((t) => {
-          const it = db.items.find((i) => i.id == t.item_id) || {};
+          const it = itemFromMovement(t, db.items);
           return {
             key: t.id,
             cells: [

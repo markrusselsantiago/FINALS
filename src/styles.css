@@ -440,16 +440,22 @@
     padding: 0.875rem; border: 1px solid var(--bd); border-radius: 0.5rem;
     background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
   }
-  .gai table.inventory-table th:nth-child(1) { width: 10%; }
-  .gai table.inventory-table th:nth-child(2) { width: 16%; }
-  .gai table.inventory-table th:nth-child(3) { width: 14%; }
-  .gai table.inventory-table th:nth-child(4) { width: 12%; }
-  .gai table.inventory-table th:nth-child(5) { width: 7%; }
+  .gai table.inventory-table th:nth-child(1) { width: 8%; }
+  .gai table.inventory-table th:nth-child(2) { width: 24%; }
+  .gai table.inventory-table th:nth-child(3) { width: 13%; }
+  .gai table.inventory-table th:nth-child(4) { width: 11%; }
+  .gai table.inventory-table th:nth-child(5) { width: 6%; }
   .gai table.inventory-table th:nth-child(6) { width: 7%; }
-  .gai table.inventory-table th:nth-child(7) { width: 8%; }
-  .gai table.inventory-table th:nth-child(8) { width: 9%; }
-  .gai table.inventory-table th:nth-child(9) { width: 10%; }
-  .gai table.inventory-table th:nth-child(10) { width: 7%; }
+  .gai table.inventory-table th:nth-child(7) { width: 7%; }
+  .gai table.inventory-table th:nth-child(8) { width: 8%; }
+  .gai table.inventory-table th:nth-child(9) { width: 8%; }
+  .gai table.inventory-table th:nth-child(10) { width: 8%; }
+  .gai .tw > table.inventory-table th { text-align: center !important; }
+  .gai .tw > table.inventory-table td { text-align: center !important; }
+  .gai table.inventory-table th:not(:last-child),
+  .gai table.inventory-table td:not(:last-child) { border-right: 1px solid var(--bd); }
+  .gai table.inventory-table tr.dim { opacity: 1; }
+  .gai table.inventory-table tr.dim td:not(:last-child) { opacity: 0.55; }
   .gai table.inventory-table td > .row { flex-direction: column; min-width: 0; }
   .gai table.inventory-table td > .row .btn { width: 100%; min-width: 0; padding: 0.2rem !important; }
   .gai table.movement-history-table { width: 100%; min-width: 0; table-layout: fixed; }
@@ -546,6 +552,18 @@
   .gai .movement-search-group { display: flex; flex: 1 1 auto; min-width: 0; align-items: flex-end; gap: 0.5rem; }
   .gai .movement-search-group .fl.g.search-field { width: 15rem; flex: 1 1 15rem; }
   .gai .movement-search-group .btn { align-self: flex-end; flex: 0 0 auto; white-space: nowrap; }
+  .gai .stock-movement-form input,
+  .gai .stock-movement-form select {
+    box-sizing: border-box;
+    width: 100%;
+    height: 52px;
+    min-height: 52px;
+  }
+  .gai .stock-movement-form .fl { align-content: start; }
+  .gai .stock-movement-form .stock-quantity-stock { display: block; min-height: 1.5em; font-size: 0.75rem; font-weight: 400; }
+  .gai .stock-movement-submit { margin-top: 1rem; }
+  .gai .cost-price-label { white-space: nowrap; }
+  .gai .cost-price-unit-note { text-transform: none; }
   .gai .fg { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
   .gai .ck { display: block; }
   .gai .act { margin-top: 1rem; display: flex; justify-content: flex-end; gap: 0.5rem; }
@@ -557,6 +575,8 @@
   .gai .hide { display: none; }
   .gai .msg { margin: 0.5rem 0; border-radius: 0.5rem; background: #fee2e2; padding: 0.5rem 0.75rem; color: #b91c1c; }
   .gai .msg.ok { background: #dcfce7; color: #166534; }
+  @keyframes stock-movement-message-fade { to { opacity: 0; } }
+  .gai .stock-movement-message { animation: stock-movement-message-fade 500ms ease 4500ms forwards; }
 
   /* badges and notes */
   .gai .bg { display: inline-block; border-radius: 9999px; background: var(--bd); padding: 0 0.5rem; font-size: 0.75rem; text-transform: capitalize; }
