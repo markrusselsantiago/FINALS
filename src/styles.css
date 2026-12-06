@@ -409,13 +409,13 @@
   .gai table.account-table th:nth-child(5) { width: 11%; }
   .gai table.account-table th:nth-child(6) { width: 11%; }
   .gai table.account-table td { vertical-align: middle; }
-  .gai table.employee-table th:nth-child(1) { width: 9%; }
-  .gai table.employee-table th:nth-child(2) { width: 21%; }
-  .gai table.employee-table th:nth-child(3) { width: 17%; }
-  .gai table.employee-table th:nth-child(4) { width: 13%; }
-  .gai table.employee-table th:nth-child(5) { width: 12%; }
-  .gai table.employee-table th:nth-child(6) { width: 15%; }
-  .gai table.employee-table th:nth-child(7) { width: 13%; }
+  .gai table.employee-table th:nth-child(1) { width: 8%; }
+  .gai table.employee-table th:nth-child(2) { width: 30%; }
+  .gai table.employee-table th:nth-child(3) { width: 14%; }
+  .gai table.employee-table th:nth-child(4) { width: 12%; }
+  .gai table.employee-table th:nth-child(5) { width: 11%; }
+  .gai table.employee-table th:nth-child(6) { width: 14%; }
+  .gai table.employee-table th:nth-child(7) { width: 11%; }
   .gai table.employee-table th,
   .gai table.employee-table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
   .gai table.employee-table tbody tr { cursor: pointer; }
@@ -578,6 +578,35 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .gai .tw > table.account-table th,
+  .gai .tw > table.account-table td,
+  .gai .tw > table.employee-table th,
+  .gai .tw > table.employee-table td {
+    overflow: visible;
+    padding: 0.5rem 0.3rem;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-height: 1.4;
+  }
+  .gai .tw > table.account-table td:last-child > .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0.25rem 0.15rem !important;
+    font-size: 0.75rem !important;
+    white-space: normal;
+    overflow-wrap: normal;
+    line-height: 1.2;
+  }
+  .gai .tw > table.account-table td .bg,
+  .gai .tw > table.employee-table td .bg {
+    padding-right: 0.15rem;
+    padding-left: 0.15rem;
+    white-space: nowrap;
+  }
+  .gai .account-permissions { flex-wrap: wrap; overflow: visible; }
   .gai .tw > table td > * { max-width: 100%; }
   .gai .tw > table td > .row { min-width: 0; overflow: hidden; }
   .gai .tw > table td > .row .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
