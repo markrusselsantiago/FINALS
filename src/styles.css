@@ -422,8 +422,18 @@
   .gai table.activity-log-table th:nth-child(2) { width: 12%; }
   .gai table.activity-log-table th:nth-child(3) { width: 23%; }
   .gai table.activity-log-table th:nth-child(4) { width: 43%; }
-  .gai table.activity-log-table td:nth-child(4) > span {
-    display: block; overflow-wrap: anywhere; white-space: normal; line-height: 1.4;
+  .gai table.activity-log-table td:nth-child(4) { line-height: 1.4; }
+  .gai .activity-detail-trigger {
+    padding: 0; border: 0; background: none; color: var(--pr); font: inherit; text-align: left;
+    cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pr) 45%, transparent);
+  }
+  .gai .activity-detail-trigger:hover { text-decoration-color: currentColor; }
+  .gai .activity-detail-trigger:focus-visible { outline: 2px solid var(--pr); outline-offset: 2px; }
+  .gai dialog.activity-detail-dialog { width: min(640px, 94vw); max-height: 85vh; overflow-y: auto; }
+  .gai .activity-detail-dialog h2 { margin-top: 0; }
+  .gai .activity-detail-content {
+    padding: 0.875rem; border: 1px solid var(--bd); border-radius: 0.5rem;
+    background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
   }
   .gai table.inventory-table th:nth-child(1) { width: 10%; }
   .gai table.inventory-table th:nth-child(2) { width: 16%; }

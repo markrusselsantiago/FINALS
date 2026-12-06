@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Table } from "../lib/ui.jsx";
 import { PERMS } from "../lib/core.js";
 
@@ -88,12 +88,24 @@ function formatActivityDetail(activity) {
   return detail || "—";
 }
 
+function summarizeActivityDetail(activity) {
+  const detail = formatActivityDetail(activity);
+  const maxLength = 72;
+  return detail.length > maxLength ? `${detail.slice(0, maxLength - 1).trimEnd()}…` : detail;
+}
+
 export default function ActivityLog({ db }) {
   const [search, setSearch] = useState("");
   const [actionGroup, setActionGroup] = useState("");
   const [specificAction, setSpecificAction] = useState("");
   const [who, setWho] = useState("");
+  const [selectedActivity, setSelectedActivity] = useState(null);
+  const detailDialogRef = useRef(null);
   const groupActions = actionGroup ? ACTION_GROUPS[actionGroup] : [];
+  useEffect(() => {
+    if (selectedActivity) detailDialogRef.current?.showModal();
+  }, [selectedActivity]);
+
   const userRoles = useMemo(
     () => new Map((db.users || []).map((user) => [user.name, user.role])),
     [db.users],
@@ -173,11 +185,39 @@ export default function ActivityLog({ db }) {
             activity.at,
             activity.user,
             <b>{activity.action}</b>,
-            <span title={activity.detail}>{formatActivityDetail(activity)}</span>,
+            <button
+              type="button"
+              className="activity-detail-trigger"
+              aria-label={`View full details: ${summarizeActivityDetail(activity)}`}
+              onClick={() => setSelectedActivity(activity)}
+            >
+              {summarizeActivityDetail(activity)}
+            </button>,
           ],
         }))}
         empty={search || actionGroup || specificAction || who ? "No activities match these filters." : "No activity yet."}
       />
+      {selectedActivity && (
+        <dialog
+          ref={detailDialogRef}
+          className="activity-detail-dialog"
+          onClose={() => setSelectedActivity(null)}
+        >
+          <h2>Activity details</h2>
+          <p className="mu">
+            {ACTION_LABELS[selectedActivity.action] || selectedActivity.action} ·{" "}
+            {selectedActivity.user} · {selectedActivity.at}
+          </p>
+          <div className="activity-detail-content">
+            {String(selectedActivity.detail ?? "").trim() || "No details recorded."}
+          </div>
+          <div className="act">
+            <button type="button" className="btn s" onClick={() => detailDialogRef.current?.close()}>
+              Close
+            </button>
+          </div>
+        </dialog>
+      )}
     </>
   );
 }
