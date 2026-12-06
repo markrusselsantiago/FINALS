@@ -212,7 +212,7 @@ function LoginForm() {
                     disabled={!backupSaved || migrationBusy}
                     onClick={beginMigration}
                   >
-                    {migrationBusy ? "Migrating data…" : "Import backup into MySQL"}
+                    {migrationBusy ? "Migrating data…" : "Import backup into PostgreSQL"}
                   </button>
                 </p>
               </>

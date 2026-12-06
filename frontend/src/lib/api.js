@@ -16,7 +16,7 @@ async function request(path, { method = "GET", body } = {}) {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch (error) {
-    throw new Error(`Could not connect to the MySQL API. Check that the backend is running: ${error.message}`);
+    throw new Error(`Could not connect to the PostgreSQL API. Check that the backend is running: ${error.message}`);
   }
 
   if (response.status === 204) return null;

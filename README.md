@@ -28,7 +28,7 @@
 
 ## PostgreSQL / Supabase backend integration
 - The Node/Express API in `backend/` uses `pg` to connect to Supabase PostgreSQL. React never connects to the database directly.
-- Run [postgresql-supabase.sql](./postgresql-supabase.sql) in the Supabase SQL editor to create the tables and indexes. Existing MySQL SQL files are retained as migration references only.
+- Run [postgresql-supabase.sql](./postgresql-supabase.sql) in the Supabase SQL editor to create the tables and indexes.
 - In `backend/`, copy `.env.example` to `.env`, set `SUPABASE_DB_URL` to the Supabase PostgreSQL connection string, and set a private random `JWT_SECRET` of at least 32 characters. Never commit `backend/.env`.
 - Run `npm install`, then `npm run test:db` to verify the configured connection. Run `npm run bootstrap:owner` once in an interactive terminal to create the first owner account.
 - Start the API with `npm run dev` (`http://localhost:3000`). Check `http://localhost:3000/api/health`.
