@@ -18,6 +18,32 @@
   }
   input, textarea { text-transform: none; }
   input::placeholder, textarea::placeholder { text-transform: capitalize; }
+  :root {
+    --background: 210 20% 98%; --foreground: 215 28% 17%;
+    --card: 0 0% 100%; --card-foreground: 215 28% 17%;
+    --popover: 0 0% 100%; --popover-foreground: 215 28% 17%;
+    --primary: 201 85% 36%; --primary-foreground: 0 0% 100%;
+    --secondary: 210 16% 93%; --secondary-foreground: 215 28% 17%;
+    --muted: 210 16% 93%; --muted-foreground: 215 16% 47%;
+    --accent: 201 60% 94%; --accent-foreground: 201 85% 28%;
+    --destructive: 0 72% 51%; --destructive-foreground: 0 0% 100%;
+    --border: 214 20% 90%; --input: 214 20% 90%; --ring: 201 85% 36%;
+    --radius: 0.625rem;
+  }
+  :root[data-t="dark"] {
+    --background: 215 24% 10%; --foreground: 210 20% 93%;
+    --card: 215 23% 14%; --card-foreground: 210 20% 93%;
+    --popover: 215 23% 14%; --popover-foreground: 210 20% 93%;
+    --primary: 201 72% 59%; --primary-foreground: 215 28% 10%;
+    --secondary: 215 18% 20%; --secondary-foreground: 210 20% 93%;
+    --muted: 215 18% 20%; --muted-foreground: 215 13% 67%;
+    --accent: 201 45% 22%; --accent-foreground: 201 72% 75%;
+    --destructive: 0 62% 48%; --destructive-foreground: 0 0% 100%;
+    --border: 215 18% 25%; --input: 215 18% 25%; --ring: 201 72% 59%;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
 }
 
 /*
@@ -111,6 +137,7 @@
   /* cards and stats */
   .app-shell .cards { margin-bottom: 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.875rem; }
   .app-shell .sc { border-radius: 0.75rem; border: 1px solid var(--bd); background: var(--sf); padding: 1rem; }
+  .app-shell .sc[data-slot="card"] { padding: 0; }
   .app-shell .sc span { display: block; font-size: 0.8125rem; color: var(--mu); text-transform: capitalize; }
   .app-shell .sc b { display: block; margin-top: 0.25rem; font-size: 1.375rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
   .app-shell .sc.w b { color: #b45309 !important; }
@@ -450,8 +477,8 @@
   .app-shell table.inventory-table th:nth-child(8) { width: 8%; }
   .app-shell table.inventory-table th:nth-child(9) { width: 8%; }
   .app-shell table.inventory-table th:nth-child(10) { width: 8%; }
-  .app-shell .tw > table.inventory-table th { text-align: center !important; }
-  .app-shell .tw > table.inventory-table td { text-align: center !important; }
+  .app-shell .tw table.inventory-table th { text-align: center !important; }
+  .app-shell .tw table.inventory-table td { text-align: center !important; }
   .app-shell table.inventory-table th:not(:last-child),
   .app-shell table.inventory-table td:not(:last-child) { border-right: 1px solid var(--bd); }
   .app-shell table.inventory-table tr.dim { opacity: 1; }
@@ -591,18 +618,18 @@
   .app-shell table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
   .app-shell th, .app-shell td { border-bottom: 1px solid var(--bd); padding: 0.75rem; text-align: left; vertical-align: middle; }
   .app-shell th { background: #123f5c; color: #fff; font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; }
-  .app-shell .tw > table { width: 100%; min-width: 0; table-layout: fixed; }
-  .app-shell .tw > table th,
-  .app-shell .tw > table td {
+  .app-shell .tw table { width: 100%; min-width: 0; table-layout: fixed; }
+  .app-shell .tw table th,
+  .app-shell .tw table td {
     overflow: hidden;
     padding: 0.5rem 0.35rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .app-shell .tw > table.account-table th,
-  .app-shell .tw > table.account-table td,
-  .app-shell .tw > table.employee-table th,
-  .app-shell .tw > table.employee-table td {
+  .app-shell .tw table.account-table th,
+  .app-shell .tw table.account-table td,
+  .app-shell .tw table.employee-table th,
+  .app-shell .tw table.employee-table td {
     overflow: visible;
     padding: 0.5rem 0.3rem;
     text-overflow: clip;
@@ -611,7 +638,7 @@
     word-break: normal;
     line-height: 1.4;
   }
-  .app-shell .tw > table.account-table td:last-child > .btn {
+  .app-shell .tw table.account-table td:last-child > .btn {
     width: 100%;
     min-width: 0;
     min-height: 32px;
@@ -621,21 +648,21 @@
     overflow-wrap: normal;
     line-height: 1.2;
   }
-  .app-shell .tw > table.account-table td .bg,
-  .app-shell .tw > table.employee-table td .bg {
+  .app-shell .tw table.account-table td .bg,
+  .app-shell .tw table.employee-table td .bg {
     padding-right: 0.15rem;
     padding-left: 0.15rem;
     white-space: nowrap;
   }
   .app-shell .account-permissions { flex-wrap: wrap; overflow: visible; }
-  .app-shell .tw > table td > * { max-width: 100%; }
-  .app-shell .tw > table td > .row { min-width: 0; overflow: hidden; }
-  .app-shell .tw > table td > .row .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .app-shell .tw > table td > input,
-  .app-shell .tw > table td > select { width: 100%; min-width: 0; }
+  .app-shell .tw table td > * { max-width: 100%; }
+  .app-shell .tw table td > .row { min-width: 0; overflow: hidden; }
+  .app-shell .tw table td > .row .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-shell .tw table td > input,
+  .app-shell .tw table td > select { width: 100%; min-width: 0; }
   @media (max-width: 640px) {
-    .app-shell .tw > table th,
-    .app-shell .tw > table td { padding: 0.3rem 0.15rem; font-size: 0.6875rem; }
+    .app-shell .tw table th,
+    .app-shell .tw table td { padding: 0.3rem 0.15rem; font-size: 0.6875rem; }
   }
   .app-shell tbody tr:last-child td { border-bottom: 0; }
   .app-shell th.n, .app-shell td.n { text-align: left !important; }

@@ -18,6 +18,7 @@
 - `frontend/src/lib/core.js` - constants, formatters, IndexedDB-backed local database, auth helpers, theme.
 - `frontend/src/lib/shell.jsx` - sign-in form, module page wrapper (session + permission guard), sidebar and header.
 - `frontend/src/lib/ui.jsx` - shared table, stat cards, badges, form and confirm dialogs.
+- `frontend/src/components/ui/` - shadcn/ui primitives used by the shared interface.
 - `frontend/src/pages/*.jsx` - Dashboard, Inventory, Transactions, Reports, Staff, Payroll, Inquiries.
 - `frontend/src/styles.css` - the CSS rules the old runtime class enhancer produced, plus Tailwind.
 

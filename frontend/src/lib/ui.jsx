@@ -1,4 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { Badge as ShadcnBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Table as ShadcnTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export function Logo({ size = 30, alt = "", className = "" }) {
   return (
@@ -13,17 +37,19 @@ export function Logo({ size = 30, alt = "", className = "" }) {
 }
 
 export function Badge({ k = "", children }) {
-  return <span className={`bg ${k}`}>{children}</span>;
+  return <ShadcnBadge className={`bg ${k}`}>{children}</ShadcnBadge>;
 }
 
 export function Stats({ items }) {
   return (
     <div className="cards">
       {items.map(([label, value, k], i) => (
-        <div key={i} className={`sc ${k || ""}`}>
-          <span>{label}</span>
-          <b>{value}</b>
-        </div>
+        <Card key={i} className={`sc ${k || ""}`}>
+          <CardContent className="p-4">
+            <span>{label}</span>
+            <b>{value}</b>
+          </CardContent>
+        </Card>
       ))}
     </div>
   );
@@ -32,11 +58,11 @@ export function Stats({ items }) {
 export function Table({ cols, rows, empty = "Nothing to show.", className }) {
   return (
     <div className="tw">
-      <table className={className}>
-        <thead>
-          <tr>
+      <ShadcnTable className={className}>
+        <TableHeader>
+          <TableRow>
             {cols.map((c, i) => (
-              <th
+              <TableHead
                 key={i}
                 className={[c.n ? "n" : "", c.onSort ? "so" : "", c.nowrap ? "nw" : ""]
                   .filter(Boolean)
@@ -44,14 +70,14 @@ export function Table({ cols, rows, empty = "Nothing to show.", className }) {
                 onClick={c.onSort}
               >
                 {c.label}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.length ? (
             rows.map((r, i) => (
-              <tr
+              <TableRow
                 key={r.key ?? i}
                 className={r.cls || undefined}
                 onClick={r.onClick}
@@ -60,32 +86,36 @@ export function Table({ cols, rows, empty = "Nothing to show.", className }) {
                 aria-label={r.ariaLabel}
               >
                 {r.cells.map((cell, j) => (
-                  <td
+                  <TableCell
                     key={j}
                     className={[cols[j]?.n ? "n" : "", cols[j]?.nowrap ? "nw" : ""]
                       .filter(Boolean)
                       .join(" ") || undefined}
                   >
                     {cell}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))
           ) : (
-            <tr>
-              <td colSpan={cols.length} className="empty">
+            <TableRow>
+              <TableCell colSpan={cols.length} className="empty">
                 {empty}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           )}
-        </tbody>
-      </table>
+        </TableBody>
+      </ShadcnTable>
     </div>
   );
 }
 
 function Field({ f }) {
   const { l, n, t = "text", v, o = [], fieldKey, ...rest } = f;
+  const [checked, setChecked] = useState(
+    t === "checks" ? (Array.isArray(v) ? v : []) : Boolean(v),
+  );
+
   if (t === "select")
     return (
       <label className="fl">
@@ -106,7 +136,7 @@ function Field({ f }) {
     return (
       <label className="fl col-span-full">
         {l}
-        <textarea name={n} defaultValue={v} {...rest} />
+        <Textarea name={n} defaultValue={v} {...rest} />
       </label>
     );
   if (t === "checks")
@@ -114,33 +144,50 @@ function Field({ f }) {
       <fieldset>
         <legend className="mu">{l}</legend>
         {o.map(([k, lb]) => (
-          <label key={k} className="ck">
-            <input type="checkbox" name={n} value={k} defaultChecked={(v || []).includes(k)} /> {lb}
-          </label>
+          <div key={k} className="ck">
+            <label className="flex items-center gap-2">
+              <Checkbox
+                aria-label={lb}
+                checked={checked.includes(k)}
+                onCheckedChange={(next) => {
+                  const values = new Set(checked);
+                  if (next) values.add(k);
+                  else values.delete(k);
+                  setChecked([...values]);
+                }}
+              />
+              {lb}
+            </label>
+            <input
+              type="checkbox"
+              name={n}
+              value={k}
+              checked={Array.isArray(checked) && checked.includes(k)}
+              readOnly
+              hidden
+            />
+          </div>
         ))}
       </fieldset>
     );
   if (t === "check")
     return (
-      <label className="ck">
-        <input type="checkbox" name={n} defaultChecked={!!v} /> {l}
+      <label className="ck flex items-center gap-2">
+        <Checkbox aria-label={l} checked={checked} onCheckedChange={setChecked} />
+        {l}
+        <input type="checkbox" name={n} checked={checked} readOnly hidden />
       </label>
     );
   return (
     <label className="fl">
       {l}
-      <input name={n} type={t} defaultValue={v} {...rest} />
+      <Input name={n} type={t} defaultValue={v} {...rest} />
     </label>
   );
 }
 
 export function FormDialog({ title, info = null, fields, okLabel = "Save", onSubmit, onClose }) {
-  const ref = useRef(null);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -160,50 +207,56 @@ export function FormDialog({ title, info = null, fields, okLabel = "Save", onSub
   }
 
   return (
-    <dialog ref={ref} onClose={onClose}>
-      <h2>{title}</h2>
-      {info}
-      {error && <div className="msg">{error}</div>}
-      <form onSubmit={handleSubmit}>
-        <div className="fg">
-          {fields.map((f) => (
-            <Field key={f.fieldKey ?? f.n} f={f} />
-          ))}
-        </div>
-        <div className="act">
-          <button type="button" className="btn s" onClick={onClose}>
-            Close
-          </button>
-          <button className="btn">{okLabel}</button>
-        </div>
-      </form>
-    </dialog>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="form-dialog w-[calc(100%-2rem)] max-h-[90vh] max-w-[560px] overflow-y-auto"
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        {info}
+        {error && <div className="msg">{error}</div>}
+        <form onSubmit={handleSubmit}>
+          <div className="fg">
+            {fields.map((f) => (
+              <Field key={f.fieldKey ?? f.n} f={f} />
+            ))}
+          </div>
+          <DialogFooter className="act mt-4 flex-row justify-end border-0 bg-transparent p-0">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Close
+            </Button>
+            <Button type="submit">{okLabel}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function ConfirmDialog({ message, ok, danger, onDone }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   return (
-    <dialog ref={ref} onClose={() => onDone(ref.current?.returnValue === "y")}>
-      <form method="dialog">
-        <p>{message}</p>
-        <div className="act">
-          <button className="btn s" value="n">
-            Cancel
-          </button>
-          <button className={`btn ${danger ? "d" : ""}`} value="y">
+    <AlertDialog open onOpenChange={(open) => { if (!open) onDone(false); }}>
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-lg">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Confirm action</AlertDialogTitle>
+          <AlertDialogDescription>{message}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="flex-row justify-end border-0 bg-transparent p-0">
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant={danger ? "destructive" : "default"}
+            onClick={() => onDone(true)}
+          >
             {ok}
-          </button>
-        </div>
-      </form>
-    </dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
-// Returns [dialogElement, ask]; ask(message, okLabel, danger) resolves to true/false.
 export function useConfirm() {
   const [req, setReq] = useState(null);
   const ask = useCallback(
