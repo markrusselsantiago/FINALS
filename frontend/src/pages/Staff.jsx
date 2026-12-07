@@ -191,7 +191,7 @@ export default function Staff({ db, user, commit, ask }) {
       name,
       perms: x.role === "secretary" ? o.perms : x.perms,
       active: active ? 1 : 0,
-      ...(o.password ? { pw: hash(o.password) } : {}),
+      ...(o.password ? { pw: hash(o.password), password_input: o.password } : {}),
     };
     const emps =
       x.role === "secretary" && x.employee_id != null
@@ -247,6 +247,7 @@ export default function Staff({ db, user, commit, ask }) {
         role: "secretary",
         perms: o.perms,
         pw: hash(o.account_password),
+        password_input: o.account_password,
         active: f.status === "Active" ? 1 : 0,
       };
     }
