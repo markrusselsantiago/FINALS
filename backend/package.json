@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "bootstrap:owner": "node scripts/bootstrap-owner.js",
+    "reset:owner-password": "node scripts/reset-owner-password.js",
     "test:db": "node scripts/test-db.js",
     "inspect:schema": "node scripts/inspect-schema.js",
     "align:schema": "node scripts/align-schema.js"

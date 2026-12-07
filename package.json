@@ -1,0 +1,13 @@
+{
+  "name": "glass-aluminum-inventory",
+  "private": true,
+  "scripts": {
+    "install:apps": "npm install --prefix backend && npm install --prefix frontend",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "dev": "concurrently --kill-others --names API,frontend \"npm run dev:backend\" \"npm run dev:frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

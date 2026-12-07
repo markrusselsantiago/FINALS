@@ -1,11 +1,23 @@
 # Glass & Aluminum Inventory System (Vite + React)
 
 ## Setup
-    cd frontend
+From the repository root, install the launcher and both applications:
+
     npm install
-    npm run dev        # http://localhost:5173 (sign in)
-    npm run build      # production build into dist/
-    npm run preview
+    npm run install:apps
+
+To run the frontend and backend together:
+
+    npm run dev
+
+The frontend is at http://localhost:5173 and the API is at http://localhost:3000. Press Ctrl+C to stop both.
+
+To run only one application, use `npm run dev:frontend` or `npm run dev:backend` from the repository root.
+
+To build or preview the frontend, run these from the repository root:
+
+    npm run build --prefix frontend
+    npm run preview --prefix frontend
 
 ## GitHub Pages preview
 - In the repository settings, open **Pages** and set the build source to **GitHub Actions**.
@@ -30,9 +42,9 @@
 ## PostgreSQL / Supabase backend integration
 - The Node/Express API in `backend/` uses `pg` to connect to Supabase PostgreSQL. React never connects to the database directly.
 - Run [postgresql-supabase.sql](./postgresql-supabase.sql) in the Supabase SQL editor to create the tables and indexes.
-- In `backend/`, copy `.env.example` to `.env`, set `SUPABASE_DB_URL` to the Supabase PostgreSQL connection string, and set a private random `JWT_SECRET` of at least 32 characters. Never commit `backend/.env`.
-- Run `npm install`, then `npm run test:db` to verify the configured connection. Run `npm run bootstrap:owner` once in an interactive terminal to create the first owner account.
-- Start the API with `npm run dev` (`http://localhost:3000`). Check `http://localhost:3000/api/health`.
-- In `frontend/`, copy `.env.example` to `.env.local`. Start the frontend separately with `npm run dev` (`http://localhost:5173`). Both servers must be running when `VITE_API_URL` is configured.
+- The root `npm run install:apps` command installs dependencies for both applications. In `backend/`, copy `.env.example` to `.env`, set `SUPABASE_DB_URL` to the Supabase PostgreSQL connection string, and set a private random `JWT_SECRET` of at least 32 characters. Never commit `backend/.env`.
+- Run `npm run test:db --prefix backend` to verify the configured database connection. Run `npm run bootstrap:owner --prefix backend` once in an interactive terminal to create the first owner account.
+- To reset an owner password if you are locked out, run `npm run reset:owner-password --prefix backend` from the repository root. Enter the owner email and the new password in the interactive prompts; the password is not echoed or stored in command history.
+- In `frontend/`, copy `.env.example` to `.env.local` so `VITE_API_URL` points to `http://localhost:3000/api`. Then run `npm run dev` from the repository root to start both servers. Check the API at `http://localhost:3000/api/health`.
 - The first owner sign-in offers a downloadable IndexedDB backup before importing browser data. Import is transactional, rejects a non-empty target database, and checks per-table row counts. The browser database is retained after a verified import.
 - Without `VITE_API_URL`, the frontend retains its existing IndexedDB-only mode. For production, set `VITE_API_URL` at build time to the HTTPS API URL, configure `FRONTEND_ORIGIN`, `NODE_ENV=production`, and a private production `JWT_SECRET`. GitHub Pages hosts only the static frontend.
