@@ -222,7 +222,7 @@ export default function Inquiries() {
       <div className="app-shell">
         <main className="card inquiry-error-page">
           <ModuleHeading pageKey="inq" />
-          <div className="msg">{initialError}</div>
+          <div className="msg" role="alert">{initialError}</div>
           <a className="btn s" href="#/login">Return to sign in</a>
         </main>
       </div>
@@ -314,7 +314,7 @@ export default function Inquiries() {
           )}
 
           <div className="content module-layout inquiries-page">
-            {initialError && <div className="msg">{initialError}</div>}
+            {initialError && <div className="msg" role="alert">{initialError}</div>}
             <div className="bar inquiry-filter-bar">
               <label className="fl g search-field">
                 Search
@@ -460,7 +460,7 @@ export default function Inquiries() {
                 />
               </label>
               {initialError && (
-                <div className="msg">
+                <div className="msg" role="alert">
                   {initialError}
                 </div>
               )}

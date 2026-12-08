@@ -261,7 +261,7 @@ export function FormDialog({ title, info = null, fields, okLabel = "Save", onSub
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {info}
-        {error && <div className="msg rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</div>}
+        {error && <div className="msg rounded-md bg-red-50 p-2 text-sm text-red-700" role="alert">{error}</div>}
         <form onSubmit={handleSubmit} aria-busy={busy}>
           <div className="fg grid grid-cols-1 gap-3 sm:grid-cols-2">
             {fields.map((f) => (

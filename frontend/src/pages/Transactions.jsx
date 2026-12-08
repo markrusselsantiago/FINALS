@@ -105,6 +105,8 @@ export default function Transactions({ db, user, commit, ask }) {
           <div
             key={message}
             className="msg stock-movement-message"
+            role="status"
+            aria-live="polite"
             onAnimationEnd={() => setMessage("")}
           >
             {message}

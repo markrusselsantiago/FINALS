@@ -23,9 +23,14 @@ export function Toaster() {
   }, []);
   if (!list.length) return null;
   return (
-    <div className="toasts">
+    <div className="toasts" aria-live="polite" aria-relevant="additions text">
       {list.map((t) => (
-        <div key={t.id} className={`toast ${t.type}`}>
+        <div
+          key={t.id}
+          className={`toast ${t.type}`}
+          role={t.type === "error" ? "alert" : "status"}
+          aria-atomic="true"
+        >
           {t.message}
         </div>
       ))}

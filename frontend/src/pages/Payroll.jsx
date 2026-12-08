@@ -358,7 +358,7 @@ export default function Payroll({ db, user, commit, ask }) {
               />
             </label>
           </div>
-          {attendanceMessage && <div className="msg">{attendanceMessage}</div>}
+          {attendanceMessage && <div className="msg" role="status" aria-live="polite">{attendanceMessage}</div>}
           <Stats
             items={[
               ["Present", attendanceCounts.present, "i"],

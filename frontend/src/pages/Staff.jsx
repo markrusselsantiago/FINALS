@@ -45,7 +45,7 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
   return (
     <dialog ref={ref} onClose={onClose}>
       <h2>{employee ? "Edit employee" : "Add employee"}</h2>
-      {error && <div className="msg">{error}</div>}
+      {error && <div className="msg" role="alert">{error}</div>}
       <form onSubmit={submit}>
         <div className="fg">
           <label className="fl">

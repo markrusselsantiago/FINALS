@@ -309,7 +309,7 @@ function LoginForm({ onAuthenticated }) {
                 <p>
                   Local records: {migration.localData.items.length} inventory items, {migration.localData.tx.length} stock movements, {migration.localData.emps.length} employees, {migration.localData.inq.length} inquiries.
                 </p>
-                {migrationError && <div className="msg">{migrationError}</div>}
+                {migrationError && <div className="msg" role="alert">{migrationError}</div>}
                 <p>
                   <button
                     type="button"
@@ -348,7 +348,7 @@ function LoginForm({ onAuthenticated }) {
           </div>
         ) : (
           <>
-            {message && <div className="msg">{message}</div>}
+            {message && <div className="msg" role="alert">{message}</div>}
             <form onSubmit={submit}>
               <div className="fg !grid-cols-1">
                 <label className="fl">
@@ -406,7 +406,7 @@ export function LoginPage() {
 
   return (
     <div className="app-shell">
-      {loadError && <div className="msg">Could not open the local database: {loadError}</div>}
+      {loadError && <div className="msg" role="alert">Could not open the local database: {loadError}</div>}
       <LoginForm />
     </div>
   );
@@ -599,7 +599,7 @@ export function createModulePage(pageKey, Content) {
         <div className="app-shell">
           <main className="card">
             <h2>Could not open the local database</h2>
-            <p>{loadError}</p>
+            <p role="alert">{loadError}</p>
             <button className="btn s" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
               Retry
             </button>
