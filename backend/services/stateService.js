@@ -721,7 +721,9 @@ export async function readApplicationState(user) {
     await connection.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     transactionStarted = true;
     const queries = {
-      settings: connection.query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('theme', 'state_revision')"),
+      settings: connection.query(
+        "SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('theme', 'state_revision', 'idb_migration_v1')",
+      ),
       users: owner
         ? connection.query("SELECT id, employee_id, email, name, role, is_active FROM app_users ORDER BY id")
         : connection.execute(
@@ -799,9 +801,11 @@ export async function readApplicationState(user) {
     }));
     const revision = Number(settings.find((setting) => setting.setting_key === "state_revision")?.setting_value || 0);
     const theme = settings.find((setting) => setting.setting_key === "theme")?.setting_value || "light";
+    const migrationComplete = settings.find((setting) => setting.setting_key === "idb_migration_v1")?.setting_value === "complete";
 
     const result = {
       revision,
+      migrationComplete,
       data: {
         items: itemRows.map((item) => ({
           id: number(item.id),

@@ -1,7 +1,5 @@
 import {
   apiConfigured,
-  apiGetCurrentUser,
-  apiGetMigrationStatus,
   apiGetState,
   apiSaveState,
 } from "./api.js";
@@ -293,23 +291,32 @@ export async function loadDB({ user: initialUser, migration: initialMigration } 
     return cachedDatabase;
   }
   try {
-    const user = initialUser || (await apiGetCurrentUser()).user;
-    const migration = initialMigration || (await apiGetMigrationStatus());
-    if (!migration.complete) {
+    if (initialMigration && !initialMigration.complete) {
       apiRevision = null;
       cachedDatabase = { ...(await loadLocalDB()), session: null };
       return cachedDatabase;
     }
 
     const remote = await apiGetState();
+    if (typeof remote.migrationComplete !== "boolean") {
+      throw new Error("The API state response is missing migration status. Restart the updated backend and try again.");
+    }
+    if (!remote.migrationComplete) {
+      apiRevision = null;
+      cachedDatabase = { ...(await loadLocalDB()), session: null };
+      return cachedDatabase;
+    }
+
     apiRevision = Number(remote.revision);
+    const session = remote.data.session || (initialUser && {
+      uid: initialUser.id,
+      exp: Date.now() + SESSION_MS,
+    });
+    if (!session) throw new Error("The API state response did not include the current session.");
     cachedDatabase = {
       ...remote.data,
       revision: apiRevision,
-      session: remote.data.session || {
-        uid: user.id,
-        exp: Date.now() + SESSION_MS,
-      },
+      session,
     };
     if (initialUser && initialMigration?.complete) loginDatabaseHandoff = true;
     return cachedDatabase;
