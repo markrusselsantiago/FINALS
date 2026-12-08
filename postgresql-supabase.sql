@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS inventory_items (
   name VARCHAR(120) NOT NULL,
   category inventory_category NOT NULL,
   item_type VARCHAR(120),
-  description VARCHAR(200),
+  description TEXT,
   color VARCHAR(80),
   thickness_value NUMERIC(8,4),
   thickness_unit thickness_unit,

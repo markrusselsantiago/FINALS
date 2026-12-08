@@ -18,9 +18,9 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { apiConfigured, apiGetCurrentUser, apiGetMigrationStatus, apiImportLegacyState, apiLogin, apiLogout } from "./api.js";
-import { CO, SESSION_MS, applyTheme, can, canAccessSystem, download, hash, loadDB, loadLocalDB, saveDB, sessionUser, withLog } from "./core.js";
-import { Logo, useConfirm } from "./ui.jsx";
+import { apiConfigured, apiGetMigrationStatus, apiImportLegacyState, apiLogin, apiLogout } from "./api.js";
+import { CO, SESSION_MS, applyTheme, can, canAccessSystem, consumeLoginDatabaseHandoff, download, getCachedDB, hash, loadDB, loadLocalDB, saveDB, sessionUser, withLog } from "./core.js";
+import { BusyButton, LoadingSpinner, Logo, useConfirm } from "./ui.jsx";
 import { toast } from "./toast.jsx";
 
 export const PAGES = {
@@ -75,6 +75,107 @@ export function ModuleHeading({ pageKey }) {
   );
 }
 
+export function ModuleLoadingState({
+  pageKey,
+  user,
+  menuOpen = false,
+  collapsed = false,
+  onToggleCollapsed,
+  onToggleMenu,
+  onNavigate,
+}) {
+  const { label } = PAGES[pageKey];
+  return (
+    <div className="app-shell">
+      <div className={`app min-h-screen${collapsed ? " sidebar-collapsed" : ""}`}>
+        {user && (
+          <Sidebar
+            user={user}
+            pageKey={pageKey}
+            collapsed={collapsed}
+            menuOpen={menuOpen}
+            loading
+            onToggleCollapsed={onToggleCollapsed}
+            onNavigate={onNavigate}
+          />
+        )}
+        <div className="main">
+          <header className="top">
+            {user && (
+              <button
+                className="btn s sm menu-btn"
+                onClick={onToggleMenu}
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                aria-controls="side"
+              >
+                {menuOpen ? <X aria-hidden="true" size={18} /> : <Menu aria-hidden="true" size={18} />}
+              </button>
+            )}
+            <ModuleHeading pageKey={pageKey} />
+            <span className="sp" />
+          </header>
+          <main className="content">
+            <section
+              className="loading-page-status"
+              role="status"
+              aria-label={`Loading ${label} data`}
+              aria-busy="true"
+            >
+              <span className="sr-only">Loading {label.toLowerCase()} data…</span>
+              {["dash", "rep"].includes(pageKey) ? (
+                <div className="data-loading-skeleton overview" aria-hidden="true">
+                  <div className="data-skeleton-stats">
+                    {[1, 2, 3, 4].map((item) => (
+                      <div className="data-skeleton-card" key={item}>
+                        <span className="data-skeleton-shape short" />
+                        <span className="data-skeleton-shape value" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="data-skeleton-panels">
+                    {[1, 2].map((panel) => (
+                      <div className="data-skeleton-panel" key={panel}>
+                        <span className="data-skeleton-shape heading" />
+                        {[1, 2, 3, 4, 5].map((row) => (
+                          <span className="data-skeleton-shape row" key={row} />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="data-loading-skeleton" aria-hidden="true">
+                  <div className="data-skeleton-toolbar">
+                    {[1, 2, 3].map((field) => (
+                      <span className="data-skeleton-shape filter" key={field} />
+                    ))}
+                    <span className="data-skeleton-shape action" />
+                  </div>
+                  <div className="data-skeleton-table">
+                    <div className="data-skeleton-table-row header">
+                      {[1, 2, 3, 4, 5, 6].map((cell) => (
+                        <span className="data-skeleton-shape" key={cell} />
+                      ))}
+                    </div>
+                    {[1, 2, 3, 4, 5, 6].map((row) => (
+                      <div className="data-skeleton-table-row" key={row}>
+                        {[1, 2, 3, 4, 5, 6].map((cell) => (
+                          <span className="data-skeleton-shape" key={cell} />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const pageIcons = {
   "#/dashboard": LayoutDashboard,
   "#/inventory": Package,
@@ -86,36 +187,41 @@ const pageIcons = {
   "#/activity-log": ClipboardList,
 };
 
-function LoginForm() {
+function LoginForm({ onAuthenticated }) {
   const [message, setMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
   const [migration, setMigration] = useState(null);
   const [backupSaved, setBackupSaved] = useState(false);
   const [migrationBusy, setMigrationBusy] = useState(false);
+  const [migrationAccountBusy, setMigrationAccountBusy] = useState(false);
   const [migrationError, setMigrationError] = useState("");
   const fails = useRef({});
 
   async function submit(e) {
     e.preventDefault();
+    if (loginBusy) return;
     const form = e.currentTarget;
     const email = form.email.value.trim().toLowerCase();
     const key = "l|" + email;
     const recent = (fails.current[key] = (fails.current[key] || []).filter((t) => Date.now() - t < 9e5));
     if (recent.length >= 8) return setMessage("Too many failed attempts. Please wait 15 minutes.");
 
+    setLoginBusy(true);
+    setMessage("");
     try {
       if (apiConfigured) {
-        await apiLogin(email, form.password.value);
-        const { user } = await apiGetCurrentUser();
+        const { user } = await apiLogin(email, form.password.value);
         const status = await apiGetMigrationStatus();
         if (!status.complete) {
           setMigration({ user, localData: await loadLocalDB() });
           setMessage("");
           return;
         }
-        const db = await loadDB();
+        const db = await loadDB({ user, migration: status });
         applyTheme(db.theme || "light");
-        window.location.hash = "#/dashboard";
+        if (onAuthenticated) onAuthenticated(db);
+        else window.location.hash = "#/dashboard";
         return;
       }
 
@@ -125,12 +231,19 @@ function LoginForm() {
         recent.push(Date.now());
         return setMessage("Incorrect email or password.");
       }
-      await saveDB(
-        withLog({ ...db, session: { uid: user.id, exp: Date.now() + SESSION_MS } }, user, "LOGIN", "Password sign-in"),
+      const authenticatedDatabase = withLog(
+        { ...db, session: { uid: user.id, exp: Date.now() + SESSION_MS } },
+        user,
+        "LOGIN",
+        "Password sign-in",
       );
-      window.location.hash = "#/dashboard";
+      await saveDB(authenticatedDatabase);
+      if (onAuthenticated) onAuthenticated(authenticatedDatabase);
+      else window.location.hash = "#/dashboard";
     } catch (error) {
       setMessage(error.status === 401 ? "Incorrect email or password." : error.message);
+    } finally {
+      setLoginBusy(false);
     }
   }
 
@@ -140,9 +253,10 @@ function LoginForm() {
     setMigrationError("");
     try {
       await apiImportLegacyState(migration.localData);
-      const db = await loadDB();
+      const db = await loadDB({ user: migration.user, migration: { complete: true } });
       applyTheme(db.theme || "light");
-      window.location.hash = "#/dashboard";
+      if (onAuthenticated) onAuthenticated(db);
+      else window.location.hash = "#/dashboard";
     } catch (error) {
       setMigrationError(error.message);
     } finally {
@@ -151,6 +265,7 @@ function LoginForm() {
   }
 
   async function switchMigrationAccount() {
+    setMigrationAccountBusy(true);
     try {
       await apiLogout();
       setMigration(null);
@@ -158,6 +273,8 @@ function LoginForm() {
       setMigrationError("");
     } catch (error) {
       setMigrationError(error.message);
+    } finally {
+      setMigrationAccountBusy(false);
     }
   }
 
@@ -166,7 +283,7 @@ function LoginForm() {
       <div className="card w-full max-w-sm login-card">
         <header className="login-brand">
           <Logo size={144} alt="Nick's logo" className="login-logo" />
-          <h1>Nicks Inventory System</h1>
+          <h1>Nick's Management System</h1>
           <p>Aluminum &amp; Glass Fabrication</p>
         </header>
         {migration ? (
@@ -175,7 +292,16 @@ function LoginForm() {
             {migration.user.role !== "owner" ? (
               <>
                 <div className="msg">Only the system owner can migrate the existing browser data. Sign out and sign in with the owner account.</div>
-                <button type="button" className="btn s w-full" onClick={switchMigrationAccount}>Sign out</button>
+                <button
+                  type="button"
+                  className="btn s w-full"
+                  onClick={switchMigrationAccount}
+                  disabled={migrationAccountBusy}
+                  aria-busy={migrationAccountBusy}
+                >
+                  Sign out
+                  {migrationAccountBusy && <LoadingSpinner />}
+                </button>
               </>
             ) : (
               <>
@@ -210,8 +336,10 @@ function LoginForm() {
                     type="button"
                     className="btn w-full"
                     disabled={!backupSaved || migrationBusy}
+                    aria-busy={migrationBusy}
                     onClick={beginMigration}
                   >
+                    {migrationBusy && <LoadingSpinner />}
                     {migrationBusy ? "Migrating data…" : "Import backup into PostgreSQL"}
                   </button>
                 </p>
@@ -244,7 +372,10 @@ function LoginForm() {
                 </label>
               </div>
               <p>
-                <button className="btn w-full">Sign in</button>
+                <button className="btn w-full" disabled={loginBusy} aria-busy={loginBusy}>
+                  {loginBusy && <LoadingSpinner />}
+                  {loginBusy ? "Signing in…" : "Sign in"}
+                </button>
               </p>
             </form>
           </>
@@ -281,7 +412,17 @@ export function LoginPage() {
   );
 }
 
-export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed, onLogout, onNavigate }) {
+export function Sidebar({
+  user,
+  pageKey,
+  collapsed,
+  menuOpen,
+  onToggleCollapsed,
+  onLogout,
+  onNavigate,
+  logoutBusy = false,
+  loading = false,
+}) {
   const link = (k) => {
     const page = PAGES[k];
     if (!page || !can(user, page.perm)) return null;
@@ -343,10 +484,20 @@ export function Sidebar({ user, pageKey, collapsed, menuOpen, onToggleCollapsed,
         <div className="who">
           <b className="who-name">{user.name}</b>
           <span className="who-role capitalize">{user.role}</span>
-          <button className="btn sm logout-btn" onClick={onLogout} aria-label="Log out" title="Log out">
-            <LogOut aria-hidden="true" className="mr-2" size={16} strokeWidth={1.8} />
-            <span className="logout-label">Log out</span>
-          </button>
+          {!loading && (
+            <button
+              className="btn sm logout-btn"
+              onClick={onLogout}
+              aria-label="Log out"
+              title="Log out"
+              disabled={logoutBusy}
+              aria-busy={logoutBusy || undefined}
+            >
+              <LogOut aria-hidden="true" className="mr-2" size={16} strokeWidth={1.8} />
+              <span className="logout-label">Log out</span>
+              {logoutBusy && <LoadingSpinner />}
+            </button>
+          )}
         </div>
       </aside>
     </div>
@@ -358,9 +509,16 @@ export function createModulePage(pageKey, Content) {
   const { perm } = PAGES[pageKey];
 
   return function ModulePage() {
-    const [db, setDb] = useState(null);
+    const [loginDatabase] = useState(() => consumeLoginDatabaseHandoff());
+    const [db, setDb] = useState(loginDatabase);
+    const [cachedUser] = useState(() => {
+      const cached = getCachedDB();
+      return cached ? sessionUser(cached) : null;
+    });
     const [loadError, setLoadError] = useState("");
     const [loadAttempt, setLoadAttempt] = useState(0);
+    const databaseLoadSequence = useRef(0);
+    const [logoutBusy, setLogoutBusy] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [dialog, ask] = useConfirm();
@@ -369,19 +527,28 @@ export function createModulePage(pageKey, Content) {
     const theme = db?.theme || "light";
 
     useEffect(() => {
+      if (loginDatabase) return undefined;
       let cancelled = false;
+      const sequence = ++databaseLoadSequence.current;
       setLoadError("");
       loadDB()
         .then((loaded) => {
-          if (!cancelled) setDb(loaded);
+          if (!cancelled && sequence === databaseLoadSequence.current) setDb(loaded);
         })
         .catch((error) => {
-          if (!cancelled) setLoadError(error.message);
+          if (!cancelled && sequence === databaseLoadSequence.current) setLoadError(error.message);
         });
       return () => {
         cancelled = true;
       };
-    }, [loadAttempt]);
+    }, [loadAttempt, loginDatabase]);
+
+    const acceptAuthenticatedDatabase = (authenticatedDatabase) => {
+      databaseLoadSequence.current += 1;
+      consumeLoginDatabaseHandoff();
+      setLoadError("");
+      setDb(authenticatedDatabase);
+    };
 
     useLayoutEffect(() => {
       if (db) applyTheme(theme);
@@ -403,10 +570,10 @@ export function createModulePage(pageKey, Content) {
 
     async function logout() {
       if (!(await ask("Log out of the system?", "Log out"))) return;
+      setLogoutBusy(true);
       try {
         if (apiConfigured) {
           const next = withLog(db, user, "LOGOUT");
-          await commit(next);
           await apiLogout();
           await commit({ ...next, session: null });
         } else {
@@ -414,6 +581,8 @@ export function createModulePage(pageKey, Content) {
         }
       } catch (error) {
         toast(`Could not save your changes: ${error.message}`, "error");
+      } finally {
+        setLogoutBusy(false);
       }
     }
 
@@ -439,16 +608,20 @@ export function createModulePage(pageKey, Content) {
       );
     if (!db)
       return (
-        <div className="app-shell">
-          <main className="card">
-            <p>Loading local database…</p>
-          </main>
-        </div>
+        <ModuleLoadingState
+          pageKey={pageKey}
+          user={cachedUser}
+          menuOpen={menuOpen}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          onToggleMenu={() => setMenuOpen((open) => !open)}
+          onNavigate={() => setMenuOpen(false)}
+        />
       );
     if (!user)
       return (
         <div className="app-shell">
-          <LoginForm />
+          <LoginForm onAuthenticated={acceptAuthenticatedDatabase} />
         </div>
       );
     if (!allowed) return <div className="app-shell" />;
@@ -464,6 +637,7 @@ export function createModulePage(pageKey, Content) {
             onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
             onNavigate={() => setMenuOpen(false)}
             onLogout={logout}
+            logoutBusy={logoutBusy}
           />
           <div className="main">
             <header className="top">
@@ -482,7 +656,7 @@ export function createModulePage(pageKey, Content) {
               </button>
               <ModuleHeading pageKey={pageKey} />
               <span className="sp" />
-              <button
+              <BusyButton
                 className="btn s sm"
                 onClick={toggleTheme}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
@@ -492,7 +666,7 @@ export function createModulePage(pageKey, Content) {
                 ) : (
                   <Moon aria-hidden="true" size={18} strokeWidth={1.8} />
                 )}
-              </button>
+              </BusyButton>
             </header>
             {menuOpen && (
               <button

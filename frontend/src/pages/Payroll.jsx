@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
+import { Badge, FormDialog, LoadingSpinner, Stats, Table } from "../lib/ui.jsx";
 import EmployeeAttendanceDialog from "../lib/EmployeeAttendanceDialog.jsx";
 import { BK, CO, P, Q, R, bad, exportCsv, nid, now, num, str, sum, today, withLog } from "../lib/core.js";
 import { toast } from "../lib/toast.jsx";
@@ -102,6 +102,8 @@ function employeeDisplayName(employee) {
 
 export default function Payroll({ db, user, commit, ask }) {
   const [attendanceMessage, setAttendanceMessage] = useState("");
+  const [savingAttendance, setSavingAttendance] = useState(false);
+  const [deletingRunId, setDeletingRunId] = useState(null);
   const [per, setPer] = useState(currentWeekPeriod());
   const [all, setAll] = useState(false);
   const [modal, setModal] = useState(null); // { kind: "pay", row }
@@ -237,6 +239,7 @@ export default function Payroll({ db, user, commit, ask }) {
           });
         }
       });
+      setSavingAttendance(true);
       await commit(
         withLog(
           { ...db, attendance: updatedAttendance, runs: nextRuns },
@@ -251,6 +254,8 @@ export default function Payroll({ db, user, commit, ask }) {
       setAttendanceMessage("");
     } catch (error) {
       setAttendanceMessage(error.message);
+    } finally {
+      setSavingAttendance(false);
     }
   }
 
@@ -271,11 +276,14 @@ export default function Payroll({ db, user, commit, ask }) {
 
   async function deleteRun(r) {
     if (!(await ask("Delete this payroll computation? This cannot be undone.", "Delete", true))) return;
+    setDeletingRunId(r.id);
     try {
       await commit(withLog({ ...db, runs: db.runs.filter((x) => x.id !== r.id) }, user, "PAYROLL_DELETE", "#" + r.id));
     } catch (error) {
       toast(`Could not save your changes: ${error.message}`, "error");
       return;
+    } finally {
+      setDeletingRunId(null);
     }
     toast("Deleted.", "ok");
   }
@@ -422,9 +430,11 @@ export default function Payroll({ db, user, commit, ask }) {
               <span className="mu">Present = 1 day · Half-day = 0.5 day · Absent = 0 days</span>
               <button
                 className="btn"
-                disabled={!activeAttendanceRoster.length || attendanceCounts.unmarked > 0}
+                disabled={!activeAttendanceRoster.length || attendanceCounts.unmarked > 0 || savingAttendance}
+                aria-busy={savingAttendance}
               >
                 Save attendance
+                {savingAttendance && <LoadingSpinner />}
               </button>
             </div>
           </form>
@@ -524,8 +534,14 @@ export default function Payroll({ db, user, commit, ask }) {
                     Payslip
                   </button>
                   {r.paid === 0 && (
-                    <button className="btn s sm" onClick={() => deleteRun(r)}>
+                    <button
+                      className="btn s sm"
+                      onClick={() => deleteRun(r)}
+                      disabled={deletingRunId === r.id}
+                      aria-busy={deletingRunId === r.id}
+                    >
                       Delete
+                      {deletingRunId === r.id && <LoadingSpinner />}
                     </button>
                   )}
                 </div>,

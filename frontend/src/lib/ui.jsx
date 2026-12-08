@@ -36,6 +36,40 @@ export function Logo({ size = 30, alt = "", className = "" }) {
   );
 }
 
+export function LoadingSpinner() {
+  return <span className="loading-spinner" aria-hidden="true" />;
+}
+
+export function BusyButton({ children, onClick, type = "button", ...props }) {
+  const [busy, setBusy] = useState(false);
+
+  async function handleClick(event) {
+    if (busy || props.disabled) return;
+    const result = onClick?.(event);
+    if (!result || typeof result.then !== "function") return;
+
+    setBusy(true);
+    try {
+      await result;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button
+      {...props}
+      type={type}
+      disabled={busy || props.disabled}
+      aria-busy={busy || undefined}
+      onClick={handleClick}
+    >
+      {children}
+      {busy && <LoadingSpinner />}
+    </button>
+  );
+}
+
 export function Badge({ k = "", children }) {
   return <ShadcnBadge className={`bg ${k}`}>{children}</ShadcnBadge>;
 }
@@ -194,9 +228,11 @@ function Field({ f }) {
 
 export function FormDialog({ title, info = null, fields, okLabel = "Save", onSubmit, onClose }) {
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (busy) return;
     const form = e.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     for (const f of fields) {
@@ -204,11 +240,14 @@ export function FormDialog({ title, info = null, fields, okLabel = "Save", onSub
         data[f.n] = [...form.querySelectorAll(`input[name="${f.n}"]:checked`)].map((c) => c.value);
       else if (f.t === "check") data[f.n] = form.elements[f.n].checked;
     }
+    setBusy(true);
     try {
       await onSubmit(data);
       onClose();
     } catch (er) {
       setError(er.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -223,17 +262,20 @@ export function FormDialog({ title, info = null, fields, okLabel = "Save", onSub
         </DialogHeader>
         {info}
         {error && <div className="msg rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</div>}
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} aria-busy={busy}>
           <div className="fg grid grid-cols-1 gap-3 sm:grid-cols-2">
             {fields.map((f) => (
               <Field key={f.fieldKey ?? f.n} f={f} />
             ))}
           </div>
           <DialogFooter className="act mt-4 flex-row justify-end border-0 bg-transparent p-0">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               Close
             </Button>
-            <Button type="submit">{okLabel}</Button>
+            <Button type="submit" disabled={busy} aria-busy={busy}>
+              {okLabel}
+              {busy && <LoadingSpinner />}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

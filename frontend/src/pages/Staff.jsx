@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
+import { Badge, FormDialog, LoadingSpinner, Stats, Table } from "../lib/ui.jsx";
 import EmployeeAttendanceDialog from "../lib/EmployeeAttendanceDialog.jsx";
 import {
   BK, PERMS, P, SESSION_MS, bad, download, hash, nid, num, str, today, withLog,
@@ -13,6 +13,7 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
   const ref = useRef(null);
   const [position, setPosition] = useState(employee?.position ?? EMPLOYEE_POSITIONS[0]);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -20,14 +21,18 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
     values.perms = [...form.querySelectorAll('input[name="perms"]:checked')].map((input) => input.value);
+    setBusy(true);
     try {
       await onSubmit(values);
       onClose();
     } catch (submitError) {
       setError(submitError.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -117,8 +122,11 @@ function EmployeeDialog({ employee, onSubmit, onClose }) {
           )}
         </div>
         <div className="act">
-          <button type="button" className="btn s" onClick={onClose}>Close</button>
-          <button className="btn">Save</button>
+          <button type="button" className="btn s" onClick={onClose} disabled={busy}>Close</button>
+          <button className="btn" disabled={busy} aria-busy={busy}>
+            Save
+            {busy && <LoadingSpinner />}
+          </button>
         </div>
       </form>
     </dialog>
@@ -179,6 +187,9 @@ export default function Staff({ db, user, commit, ask }) {
   const [infoEmployee, setInfoEmployee] = useState(null);
   const [employeeStatusFilter, setEmployeeStatusFilter] = useState("Active");
   const [accountStatusFilter, setAccountStatusFilter] = useState("Active");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const restoreInput = useRef(null);
 
   async function saveAccount(x, o) {
     const name = str(o.name, "Name", 100);
@@ -297,30 +308,35 @@ export default function Staff({ db, user, commit, ask }) {
       ))
     )
       return;
-    const next = withLog(db, user, "BACKUP_DOWNLOAD");
+    setBackupBusy(true);
     try {
+      const next = withLog(db, user, "BACKUP_DOWNLOAD");
       await commit(next);
+      download(`inventory-backup-${today()}.json`, JSON.stringify({ ...next, session: null }), "application/json");
     } catch (error) {
       toast(`Could not save your changes: ${error.message}`, "error");
-      return;
+    } finally {
+      setBackupBusy(false);
     }
-    download(`inventory-backup-${today()}.json`, JSON.stringify({ ...next, session: null }), "application/json");
   }
 
   async function restore(e) {
     const file = e.target.files[0];
     e.target.value = "";
-    if (!file) return;
+    if (!file || restoreBusy) return;
     try {
       const o = JSON.parse(await file.text());
       if (!Array.isArray(o.items) || !Array.isArray(o.users) || !o.users.some((x) => x.role === "owner"))
         bad("That file is not a valid backup.");
       if (!(await ask("Replace ALL current data with this backup? This cannot be undone.", "Restore", true))) return;
+      setRestoreBusy(true);
       o.session = { uid: user.id, exp: Date.now() + SESSION_MS };
       if (!o.users.some((x) => x.id === user.id)) o.session = null;
       await commit(withLog(synchronizeSecretaryEmployees(o), o.session ? user : null, "RESTORE", "Backup restored"));
     } catch (er) {
       toast(er.message, "error");
+    } finally {
+      setRestoreBusy(false);
     }
   }
 
@@ -355,11 +371,26 @@ export default function Staff({ db, user, commit, ask }) {
             <h2>Staff Accounts</h2>
           </div>
           <div className="bar account-tools">
-            <button className="btn s" onClick={backup}>Download database backup</button>
-            <label className="btn s">
+            <button
+              className="btn s"
+              onClick={backup}
+              disabled={backupBusy}
+              aria-busy={backupBusy || undefined}
+            >
+              Download database backup
+              {backupBusy && <LoadingSpinner />}
+            </button>
+            <button
+              type="button"
+              className="btn s"
+              onClick={() => restoreInput.current?.click()}
+              disabled={restoreBusy}
+              aria-busy={restoreBusy}
+            >
               Restore backup
-              <input type="file" accept=".json" hidden onChange={restore} />
-            </label>
+              {restoreBusy && <LoadingSpinner />}
+            </button>
+            <input ref={restoreInput} type="file" accept=".json" hidden onChange={restore} />
           </div>
         </div>
         <Stats

@@ -35,7 +35,7 @@ export const ACCESSORY_TYPES = [
   "Seals",
   "Hinges",
   "Patches",
-  "Door closers",
+  "Door Closers",
   "Screens",
   "Mesh",
   "Sealants",
@@ -55,7 +55,7 @@ export const ALUMINUM_COLORS = [
 ];
 export const GLASS_COLORS = ["Brown", "Smoke", "Reflective", "Clear"];
 export const ACCESSORY_COLORS = ["White", "Black", "Silver", "Brown"];
-export const UNITS = ["piece", "meter", "feet", "sheet", "box", "roll", "tube", "set", "liter", "kilogram", "other"];
+export const UNITS = ["piece", "pair", "meter", "feet", "sheet", "box", "pack", "roll", "tube", "cartridge", "set", "liter", "kilogram", "other"];
 export const DEFAULT_UNIT_BY_CATEGORY = {
   Glass: "piece",
   Aluminum: "piece",
@@ -164,6 +164,18 @@ const IDB_RECORD_KEY = "current";
 const GLASS_THICKNESS_UNIT_VERSION = 1;
 let databasePromise = null;
 let apiRevision = null;
+let cachedDatabase = null;
+let loginDatabaseHandoff = false;
+
+export function getCachedDB() {
+  return cachedDatabase;
+}
+
+export function consumeLoginDatabaseHandoff() {
+  if (!loginDatabaseHandoff) return null;
+  loginDatabaseHandoff = false;
+  return cachedDatabase;
+}
 
 function openLocalDatabase() {
   if (!globalThis.indexedDB) throw new Error("This browser does not support local database storage.");
@@ -275,19 +287,23 @@ export async function loadLocalDB() {
   return db;
 }
 
-export async function loadDB() {
-  if (!apiConfigured) return loadLocalDB();
+export async function loadDB({ user: initialUser, migration: initialMigration } = {}) {
+  if (!apiConfigured) {
+    cachedDatabase = await loadLocalDB();
+    return cachedDatabase;
+  }
   try {
-    const { user } = await apiGetCurrentUser();
-    const migration = await apiGetMigrationStatus();
+    const user = initialUser || (await apiGetCurrentUser()).user;
+    const migration = initialMigration || (await apiGetMigrationStatus());
     if (!migration.complete) {
       apiRevision = null;
-      return { ...(await loadLocalDB()), session: null };
+      cachedDatabase = { ...(await loadLocalDB()), session: null };
+      return cachedDatabase;
     }
 
     const remote = await apiGetState();
     apiRevision = Number(remote.revision);
-    return {
+    cachedDatabase = {
       ...remote.data,
       revision: apiRevision,
       session: remote.data.session || {
@@ -295,10 +311,13 @@ export async function loadDB() {
         exp: Date.now() + SESSION_MS,
       },
     };
+    if (initialUser && initialMigration?.complete) loginDatabaseHandoff = true;
+    return cachedDatabase;
   } catch (error) {
     if (error.status !== 401) throw error;
     apiRevision = null;
-    return { ...(await loadLocalDB()), session: null };
+    cachedDatabase = { ...(await loadLocalDB()), session: null };
+    return cachedDatabase;
   }
 }
 
@@ -369,11 +388,28 @@ export async function saveDB(db) {
     if (!Number.isSafeInteger(apiRevision)) {
       throw new Error("The current database revision is unavailable. Reload the page before saving.");
     }
-    const result = await apiSaveState(db, apiRevision);
+    const previousMovements = new Map(
+      (cachedDatabase?.tx || []).map((movement) => [Number(movement.id), movement]),
+    );
+    const movements = [];
+    const movementSnapshots = [];
+    for (const movement of db.tx || []) {
+      const previous = previousMovements.get(Number(movement.id));
+      if (!previous) {
+        movements.push(movement);
+      } else if (!previous.item_snapshot && movement.item_snapshot) {
+        movementSnapshots.push({ id: movement.id, item_snapshot: movement.item_snapshot });
+      }
+    }
+    const result = await apiSaveState(
+      { ...db, tx: movements, txSnapshots: movementSnapshots },
+      apiRevision,
+    );
     apiRevision = result.revision;
     stateToCache = { ...db, revision: apiRevision };
   }
   await saveLocalDB(stateToCache);
+  cachedDatabase = stateToCache;
 }
 
 export function canAccessSystem(user) {

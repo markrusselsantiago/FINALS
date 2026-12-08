@@ -17,7 +17,8 @@ const SHORT_TYPE_LABELS = {
   "Gaskets / seals": "Gaskets",
   "Hinges and patch fittings": "Hinges",
   "Hinges / patches": "Hinges",
-  "Door closers and floor hinges": "Door closers",
+  "Door closers": "Door Closers",
+  "Door closers and floor hinges": "Door Closers",
   "Screen mesh and screen hardware": "Screens",
   "Screens / mesh": "Screens",
   "Sealants and glazing supplies": "Sealants",
@@ -38,6 +39,105 @@ const SHORT_COLOR_LABELS = {
   "#5001 - White": "White",
 };
 
+const ACCESSORY_DETAILS_PREFIX = "__nick_accessory_details_v1__:";
+
+export const ACCESSORY_SPECIFICATIONS = {
+  Rollers: {
+    fields: [{ key: "rollerType", label: "Roller Type" }],
+    units: ["piece"],
+  },
+  Guides: {
+    fields: [{ key: "guideType", label: "Guide Type" }],
+    units: ["piece"],
+  },
+  Brackets: {
+    fields: [{ key: "bracketType", label: "Bracket Type" }],
+    units: ["piece"],
+  },
+  Locks: {
+    fields: [{ key: "lockType", label: "Lock Type" }],
+    units: ["piece"],
+  },
+  Handles: {
+    fields: [{ key: "handleType", label: "Handle Type" }],
+    units: ["piece"],
+  },
+  Gaskets: {
+    fields: [{ key: "gasketType", label: "Gasket Type" }],
+    units: ["meter"],
+  },
+  Seals: {
+    fields: [{ key: "sealType", label: "Seal Type" }],
+    units: ["meter"],
+  },
+  Hinges: {
+    fields: [{ key: "hingeType", label: "Hinge Type" }],
+    units: ["piece"],
+  },
+  Patches: {
+    fields: [{ key: "patchType", label: "Patch Type" }],
+    units: ["piece"],
+  },
+  "Door Closers": {
+    fields: [{ key: "closerType", label: "Closer Type" }],
+    units: ["piece"],
+  },
+  Screens: {
+    fields: [{ key: "meshMaterial", label: "Mesh Material" }],
+    units: ["piece"],
+  },
+  Mesh: {
+    fields: [{ key: "meshMaterial", label: "Mesh Material" }],
+    units: ["meter"],
+  },
+  Sealants: {
+    fields: [{ key: "sealantType", label: "Sealant Type" }],
+    units: ["tube"],
+  },
+  Glazing: {
+    fields: [{ key: "glazingType", label: "Glazing Type" }],
+    units: ["meter"],
+  },
+  Fasteners: {
+    fields: [{ key: "fastenerType", label: "Fastener Type" }],
+    units: ["piece"],
+  },
+  Tools: {
+    fields: [{ key: "toolType", label: "Tool Type" }],
+    units: ["piece"],
+  },
+};
+
+export function accessoryDetails(item) {
+  const description = String(item?.description ?? "");
+  if (!description.startsWith(ACCESSORY_DETAILS_PREFIX)) return {};
+  try {
+    const details = JSON.parse(description.slice(ACCESSORY_DETAILS_PREFIX.length));
+    if (!details || typeof details !== "object" || Array.isArray(details)) return {};
+    const storedDetails = { ...details };
+    delete storedDetails.material;
+    const specification = ACCESSORY_SPECIFICATIONS[itemType(item)];
+    if (!specification) {
+      delete storedDetails.meshMaterial;
+      return storedDetails;
+    }
+    const allowedKeys = new Set([
+      ...specification.fields.map(({ key }) => key),
+      "legacyDescription",
+    ]);
+    return Object.fromEntries(
+      Object.entries(storedDetails).filter(([key]) => allowedKeys.has(key)),
+    );
+  } catch (error) {
+    if (error instanceof SyntaxError) return {};
+    throw error;
+  }
+}
+
+export function serializeAccessoryDetails(details) {
+  return `${ACCESSORY_DETAILS_PREFIX}${JSON.stringify(details)}`;
+}
+
 export function itemThickness(item) {
   if (!item) return "";
   if (item.thickness !== undefined && item.thickness !== null && item.thickness !== "") return item.thickness;
@@ -50,6 +150,11 @@ export function itemThickness(item) {
 
 export function itemColor(item) {
   if (!item) return "";
+  if (categoryName(item.category) === "Accessories") {
+    const details = accessoryDetails(item);
+    const specifiedColor = details.color || details.finish || details.meshColor;
+    if (specifiedColor) return specifiedColor;
+  }
   if (item.color) return SHORT_COLOR_LABELS[item.color] || item.color;
   const name = String(item.name || "").toLowerCase();
   if (categoryName(item.category) === "Aluminum") {
@@ -77,7 +182,7 @@ export function itemType(item) {
     [/\bseal\b/, "Seals"],
     [/\bhinge\b/, "Hinges"],
     [/\bpatch\b/, "Patches"],
-    [/\bcloser\b/, "Door closers"],
+    [/\bcloser\b/, "Door Closers"],
     [/\bscreen\b/, "Screens"],
     [/\bmesh\b/, "Mesh"],
     [/\bsealant\b|\bsilicone\b/, "Sealants"],
@@ -114,9 +219,16 @@ export function sameInventoryDetails(item, candidate) {
     return sameType && sameColor && normalize(item.description) === normalize(candidate.description);
   if (category === "Glass")
     return sameColor && sameOptionalNumber(itemThickness(item), candidate.thickness);
-  if (category === "Accessories")
+  if (category === "Accessories") {
+    const itemDetails = accessoryDetails(item);
+    const candidateDetails = accessoryDetails(candidate);
+    const keys = new Set([...Object.keys(itemDetails), ...Object.keys(candidateDetails)]);
+    const matchesAccessoryDetails = [...keys].every(
+      (key) => normalize(itemDetails[key]) === normalize(candidateDetails[key]),
+    );
     return sameType && normalize(item.color) === normalize(candidate.color) &&
-      sameOptionalNumber(item.thickness, candidate.thickness);
+      sameOptionalNumber(item.thickness, candidate.thickness) && matchesAccessoryDetails;
+  }
   return normalize(item.name) === normalize(candidate.name);
 }
 
@@ -140,6 +252,20 @@ export function itemDetails(item, includeLabels = false) {
       ? `Thickness: ${glassThicknessText || "not set"}`
       : glassThicknessText || "Thickness not set";
   if (category === "Accessories") {
+    const accessoryMetadata = accessoryDetails(item);
+    const specification = ACCESSORY_SPECIFICATIONS[itemType(item)];
+    const specifiedDetails = specification
+      ? specification.fields
+          .map(({ key, label }) => {
+            const value = String(accessoryMetadata[key] ?? "").trim();
+            return value ? `${label}: ${value}` : "";
+          })
+          .filter(Boolean)
+      : [];
+    if (accessoryMetadata.legacyDescription) {
+      specifiedDetails.push(`Description: ${String(accessoryMetadata.legacyDescription).trim()}`);
+    }
+    if (specifiedDetails.length) return specifiedDetails.join(" · ");
     const details = [
       color && (includeLabels ? `Color: ${color}` : color),
       thicknessText && (includeLabels ? `Thickness: ${thicknessText}` : thicknessText),

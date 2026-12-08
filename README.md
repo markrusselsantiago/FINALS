@@ -45,6 +45,7 @@ To build or preview the frontend, run these from the repository root:
 ## PostgreSQL / Supabase backend integration
 - The Node/Express API in `backend/` uses `pg` to connect to Supabase PostgreSQL. React never connects to the database directly.
 - Run [postgresql-supabase.sql](./postgresql-supabase.sql) in the Supabase SQL editor to create the tables and indexes.
+- For an existing database, run `npm run align:schema --prefix backend` to apply schema updates, including accessory specification storage.
 - The root `npm run install:apps` command installs dependencies for both applications. In `backend/`, copy `.env.example` to `.env`, set `SUPABASE_DB_URL` to the Supabase PostgreSQL connection string, and set a private random `JWT_SECRET` of at least 32 characters. Never commit `backend/.env`.
 - Run `npm run test:db --prefix backend` to verify the configured database connection. Run `npm run bootstrap:owner --prefix backend` once in an interactive terminal to create the first owner account.
 - To reset an owner password if you are locked out, run `npm run reset:owner-password --prefix backend` from the repository root. Enter the owner email and the new password in the interactive prompts; the password is not echoed or stored in command history.

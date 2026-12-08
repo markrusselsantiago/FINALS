@@ -53,6 +53,24 @@ export async function requireAuthentication(request, response, next) {
   }
 }
 
+export async function optionalAuthentication(request, _response, next) {
+  const token = sessionCookie(request);
+  if (!token) return next();
+
+  try {
+    const claims = verifySessionToken(token);
+    const [rows] = await getPool().execute(
+      "SELECT id, name FROM app_users WHERE id = $1 LIMIT 1",
+      [claims.sub],
+    );
+    if (rows[0]) request.user = { id: rows[0].id, name: rows[0].name };
+    return next();
+  } catch (error) {
+    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") return next();
+    return next(error);
+  }
+}
+
 export function requireOwner(request, response, next) {
   if (request.user?.role !== "owner") {
     return response.status(403).json({ error: "Owner access is required." });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Table } from "../lib/ui.jsx";
+import { Badge, LoadingSpinner, Table } from "../lib/ui.jsx";
 import { BK, CATS, Q, R4, bad, categoryName, nid, now, num, str, unitLabel, withLog } from "../lib/core.js";
 import { itemDetails, itemFromMovement, primaryItem } from "../lib/inventory-items.js";
 import { toast } from "../lib/toast.jsx";
@@ -13,6 +13,7 @@ export default function Transactions({ db, user, commit, ask }) {
     supplier: "",
   });
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
   const [filters, setFilters] = useState({ type: "", category: "", from: "", to: "", find: "" });
 
   const out = form.type === "out";
@@ -50,6 +51,7 @@ export default function Transactions({ db, user, commit, ask }) {
       if (!(await ask(`Record ${out ? "stock OUT" : "stock IN"} of ${Q(qty)} ${unitLabel(it.unit)} for ${it.name}?`, "Save")))
         return;
 
+      setSaving(true);
       const nextQty = R4(it.quantity + (out ? -qty : qty));
       const entry = {
         id: nid(db.tx), item_id: it.id, type: form.type, quantity: qty, unit: it.unit,
@@ -73,6 +75,8 @@ export default function Transactions({ db, user, commit, ask }) {
       setForm((f) => ({ ...f, quantity: "", supplier: "" }));
     } catch (er) {
       setMessage(er.message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -175,7 +179,10 @@ export default function Transactions({ db, user, commit, ask }) {
               </label>
             )}
           </div>
-          <button className="btn stock-movement-submit">Save Movement</button>
+          <button className="btn stock-movement-submit" disabled={saving} aria-busy={saving}>
+            Save Movement
+            {saving && <LoadingSpinner />}
+          </button>
         </form>
       </div>
 

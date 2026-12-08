@@ -55,6 +55,9 @@ export default function Dashboard({ db, user }) {
     }
   }
 
+  const statColumns =
+    cards.length <= 4 ? Math.max(1, cards.length) : Math.min(4, Math.ceil(cards.length / 2));
+
   const quickActions = [
     ["transactions", "+ Record stock in / out", "#/transactions"],
     ["inventory", "Manage inventory", "#/inventory"],
@@ -91,7 +94,7 @@ export default function Dashboard({ db, user }) {
         ))}
       </div>
 
-      <div className="dashboard-stats">
+      <div className="dashboard-stats" style={{ "--dashboard-stat-columns": statColumns }}>
         <Stats items={cards} />
       </div>
 

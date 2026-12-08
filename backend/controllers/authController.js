@@ -87,9 +87,24 @@ export async function currentUser(request, response) {
   });
 }
 
-export function logout(_request, response) {
-  response.clearCookie("gai_session", cookieOptions());
-  response.status(204).end();
+export async function logout(request, response, next) {
+  try {
+    if (request.user) {
+      await getPool().execute(
+        `INSERT INTO activity_logs (created_by_user_id, user_name, action, detail)
+         SELECT $1, $2, 'LOGOUT', ''
+         WHERE EXISTS (
+           SELECT 1 FROM app_settings
+           WHERE setting_key = 'idb_migration_v1' AND setting_value = 'complete'
+         )`,
+        [request.user.id, request.user.name],
+      );
+    }
+    response.clearCookie("gai_session", cookieOptions());
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
 }
 
 export async function createOwnerAccount(pool, { email, name, password }) {

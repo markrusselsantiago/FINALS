@@ -60,8 +60,21 @@ function validateMovements(movements, itemIds) {
   }
 }
 
+function validateMovementSnapshots(data) {
+  if (data.txSnapshots === undefined) return [];
+  const snapshots = list(data, "txSnapshots", 50000);
+  for (const movement of snapshots) {
+    assert(
+      movement.item_snapshot && typeof movement.item_snapshot === "object" && !Array.isArray(movement.item_snapshot),
+      "A stock movement snapshot is invalid.",
+    );
+  }
+  return snapshots;
+}
+
 function validateData(data, user) {
   assert(data && typeof data === "object" && !Array.isArray(data), "Request must include application data.");
+  validateMovementSnapshots(data);
   if (user.role === "owner" || hasPermission(user, "inventory") || hasPermission(user, "transactions")) {
     const items = list(data, "items", 20000);
     const itemIds = new Set(items.map((item) => Number(item.id)));
@@ -171,6 +184,16 @@ async function deleteMissing(connection, table, rows) {
   );
 }
 
+async function findExistingMovementIds(connection, rows) {
+  const ids = [...new Set(rows.map((row) => Number(row.id)))];
+  if (!ids.length) return new Set();
+  const [existingRows] = await connection.query(
+    "SELECT id FROM stock_movements WHERE id = ANY(?::bigint[])",
+    [ids],
+  );
+  return new Set(existingRows.map((row) => Number(row.id)));
+}
+
 async function syncEmployees(connection, rows) {
   for (const employee of rows) {
     await connection.execute(
@@ -235,23 +258,45 @@ async function syncItems(connection, rows) {
        ON CONFLICT (id) DO UPDATE SET code=EXCLUDED.code, name=EXCLUDED.name, category=EXCLUDED.category,
        item_type=EXCLUDED.item_type, description=EXCLUDED.description, color=EXCLUDED.color,
        thickness_value=EXCLUDED.thickness_value, thickness_unit=EXCLUDED.thickness_unit,
-       unit=EXCLUDED.unit, quantity=EXCLUDED.quantity, min_stock=EXCLUDED.min_stock,
+       unit=EXCLUDED.unit, min_stock=EXCLUDED.min_stock,
        cost_price=EXCLUDED.cost_price, selling_price=EXCLUDED.selling_price,
        is_archived=EXCLUDED.is_archived`,
       [item.id, item.code, item.name, item.category, item.type || null, item.description || null,
-        item.color || null, thickness, thicknessUnit, item.unit, amount(item.quantity, "Item quantity"),
+        item.color || null, thickness, thicknessUnit, item.unit, 0,
         amount(item.min_stock, "Minimum stock"), amount(item.cost_price, "Cost price"),
         amount(item.selling_price, "Selling price"), Boolean(item.archived)],
     );
   }
 }
 
-async function syncMovements(connection, rows, items, user, mayReadFullHistory) {
+async function syncItemQuantities(connection, rows) {
+  for (const item of rows) {
+    await connection.execute(
+      "UPDATE inventory_items SET quantity=? WHERE id=?",
+      [amount(item.quantity, "Item quantity"), item.id],
+    );
+  }
+}
+
+async function syncMovements(
+  connection,
+  rows,
+  items,
+  user,
+  mayReadFullHistory,
+  existingIds = null,
+  snapshotRows = [],
+) {
   const itemIds = new Set(items.map((item) => Number(item.id)));
-  const [existingRows] = await connection.query("SELECT id FROM stock_movements");
-  const existingIds = new Set(existingRows.map((row) => Number(row.id)));
+  const knownIds = existingIds || await findExistingMovementIds(connection, rows);
+  for (const movement of snapshotRows) {
+    await connection.execute(
+      "UPDATE stock_movements SET item_snapshot=COALESCE(item_snapshot, ?) WHERE id=?",
+      [JSON.stringify(movement.item_snapshot), movement.id],
+    );
+  }
   for (const movement of rows) {
-    if (existingIds.has(Number(movement.id))) {
+    if (knownIds.has(Number(movement.id))) {
       if (movement.item_snapshot) {
         await connection.execute(
           "UPDATE stock_movements SET item_snapshot=COALESCE(item_snapshot, ?) WHERE id=?",
@@ -406,8 +451,7 @@ export async function saveApplicationState(user, data, expectedRevision) {
     if (owner || canInventory || canTransactions) {
       const [oldItems] = await connection.query("SELECT id, quantity, is_archived FROM inventory_items");
       const oldItemMap = new Map(oldItems.map((item) => [Number(item.id), item]));
-      const [oldMovementIds] = await connection.query("SELECT id FROM stock_movements");
-      const knownMovementIds = new Set(oldMovementIds.map((row) => Number(row.id)));
+      const knownMovementIds = await findExistingMovementIds(connection, data.tx);
       if (!owner && !canTransactions) {
         validateMovements(
           data.tx.filter((movement) => !knownMovementIds.has(Number(movement.id))),
@@ -441,7 +485,16 @@ export async function saveApplicationState(user, data, expectedRevision) {
       }
 
       await syncItems(connection, data.items);
-      await syncMovements(connection, data.tx, data.items, user, owner || canTransactions);
+      await syncMovements(
+        connection,
+        data.tx,
+        data.items,
+        user,
+        owner || canTransactions,
+        knownMovementIds,
+        data.txSnapshots || [],
+      );
+      await syncItemQuantities(connection, data.items);
       await deleteMissing(connection, "inventory_items", data.items);
     }
     if (owner || canInquiries) await syncInquiries(connection, data.inq, user);
@@ -602,7 +655,8 @@ export async function importIndexedDbState(user, legacyState) {
     await syncUsers(connection, usersToImport);
     await syncItems(connection, data.items);
     validateMovements(data.tx, new Set(data.items.map((item) => Number(item.id))));
-    await syncMovements(connection, data.tx, data.items, user, true);
+    await syncMovements(connection, data.tx, data.items, user, true, new Set());
+    await syncItemQuantities(connection, data.items);
     await syncInquiries(connection, data.inq, user);
     await syncAttendance(connection, data.attendance, user);
     await syncPayroll(connection, data.runs, data.pays, user);

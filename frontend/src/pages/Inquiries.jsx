@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
-import { ModuleHeading, Sidebar } from "../lib/shell.jsx";
-import { Badge, Table } from "../lib/ui.jsx";
+import { ModuleHeading, ModuleLoadingState, Sidebar } from "../lib/shell.jsx";
+import { Badge, BusyButton, LoadingSpinner, Table } from "../lib/ui.jsx";
 import { apiConfigured, apiLogout } from "../lib/api.js";
-import { applyTheme, can, canAccessSystem, loadDB, saveDB } from "../lib/core.js";
+import { applyTheme, can, canAccessSystem, getCachedDB, loadDB, saveDB, sessionUser } from "../lib/core.js";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
 
 function statusStyle(status) {
@@ -14,11 +14,17 @@ function statusStyle(status) {
 
 export default function Inquiries() {
   const [database, setDatabase] = useState(null);
+  const [cachedUser] = useState(() => {
+    const cached = getCachedDB();
+    return cached ? sessionUser(cached) : null;
+  });
   const [user, setUser] = useState(null);
   const [initialError, setInitialError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [activeInquiry, setActiveInquiry] = useState(null);
+  const [savingInquiry, setSavingInquiry] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("New");
   const [note, setNote] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -143,14 +149,20 @@ export default function Inquiries() {
       act: [activity, ...(database.act || [])].slice(0, 300),
     };
 
-    if (await persist(nextDatabase)) {
-      setActiveInquiry(null);
-      setToast("Inquiry updated.");
+    setSavingInquiry(true);
+    try {
+      if (await persist(nextDatabase)) {
+        setActiveInquiry(null);
+        setToast("Inquiry updated.");
+      }
+    } finally {
+      setSavingInquiry(false);
     }
   }
 
   async function logout() {
     if (!window.confirm("Log out of the system?")) return;
+    setLogoutBusy(true);
     const loggedOutDatabase = {
       ...database,
       act: [
@@ -164,17 +176,17 @@ export default function Inquiries() {
       ].slice(0, 300),
     };
     const nextDatabase = { ...loggedOutDatabase, session: null };
-    if (apiConfigured) {
-      if (!(await persist(loggedOutDatabase))) return;
-      try {
+    try {
+      if (apiConfigured) {
         await apiLogout();
-      } catch (error) {
-        setInitialError(`Could not sign out from the API: ${error.message}`);
-        return;
       }
-    }
-    if (await persist(nextDatabase)) {
-      window.location.replace("#/login");
+      if (await persist(nextDatabase)) {
+        window.location.replace("#/login");
+      }
+    } catch (error) {
+      setInitialError(`Could not sign out from the API: ${error.message}`);
+    } finally {
+      setLogoutBusy(false);
     }
   }
 
@@ -190,16 +202,18 @@ export default function Inquiries() {
     );
   }
 
-  if (!database || !user) {
+  if (!database || !user)
     return (
-      <div
-        className="app-shell"
-        aria-label="Loading customer inquiries"
-      >
-        Loading…
-      </div>
+      <ModuleLoadingState
+        pageKey="inq"
+        user={cachedUser}
+        menuOpen={menuOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+        onToggleMenu={() => setMenuOpen((open) => !open)}
+        onNavigate={() => setMenuOpen(false)}
+      />
     );
-  }
 
   const hasAccess = can(user, "inquiries");
   const isDark = database.theme === "dark";
@@ -228,6 +242,7 @@ export default function Inquiries() {
           menuOpen={menuOpen}
           onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
           onLogout={logout}
+          logoutBusy={logoutBusy}
           onNavigate={() => setMenuOpen(false)}
         />
 
@@ -249,7 +264,7 @@ export default function Inquiries() {
             </button>
             <ModuleHeading pageKey="inq" />
             <span className="sp" />
-            <button
+            <BusyButton
               aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
               className="btn s sm"
               onClick={updateTheme}
@@ -260,7 +275,7 @@ export default function Inquiries() {
               ) : (
                 <Moon aria-hidden="true" size={18} strokeWidth={1.8} />
               )}
-            </button>
+            </BusyButton>
           </header>
           {menuOpen && (
             <button
@@ -392,6 +407,7 @@ export default function Inquiries() {
               <div className="inquiry-actions">
                 <button
                   className="btn s"
+                  disabled={savingInquiry}
                   onClick={() => setActiveInquiry(null)}
                   type="button"
                 >
@@ -399,9 +415,12 @@ export default function Inquiries() {
                 </button>
                 <button
                   className="btn"
+                  disabled={savingInquiry}
+                  aria-busy={savingInquiry}
                   type="submit"
                 >
-                  Save
+                  {savingInquiry && <LoadingSpinner />}
+                  {savingInquiry ? "Saving…" : "Save"}
                 </button>
               </div>
             </form>

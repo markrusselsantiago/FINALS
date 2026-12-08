@@ -34,6 +34,9 @@ async function main() {
         console.log(`${table}.${column} already exists; unchanged.`);
       }
     }
+
+    await pool.query("ALTER TABLE inventory_items ALTER COLUMN description TYPE TEXT");
+    console.log("Expanded inventory_items.description to TEXT.");
   } catch (error) {
     console.error(`Schema alignment failed: ${error.message}`);
     process.exitCode = 1;

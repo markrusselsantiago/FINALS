@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, FormDialog, Stats, Table } from "../lib/ui.jsx";
+import { Badge, FormDialog, LoadingSpinner, Stats, Table } from "../lib/ui.jsx";
 import {
   ACCESSORY_COLORS,
   ACCESSORY_TYPES,
@@ -25,12 +25,15 @@ import {
   withLog,
 } from "../lib/core.js";
 import {
+  ACCESSORY_SPECIFICATIONS,
+  accessoryDetails,
   itemColor,
   itemDetails,
   itemThickness,
   itemType,
   primaryItem,
   sameInventoryDetails,
+  serializeAccessoryDetails,
 } from "../lib/inventory-items.js";
 import { toast } from "../lib/toast.jsx";
 
@@ -53,9 +56,11 @@ export default function Inventory({ db, user, commit, ask }) {
   const [modal, setModal] = useState(null); // { item } when open
   const [formCategory, setFormCategory] = useState(CATS[0]);
   const [typeChoice, setTypeChoice] = useState("");
+  const [selectedUnitChoice, setSelectedUnitChoice] = useState(DEFAULT_UNIT_BY_CATEGORY[CATS[0]]);
   const [customType, setCustomType] = useState("");
   const [colorChoice, setColorChoice] = useState("");
   const [customColor, setCustomColor] = useState("");
+  const [savingItemAction, setSavingItemAction] = useState(null);
 
   const query = search.trim().toLowerCase();
   const active = db.items.filter((i) => !i.archived);
@@ -63,7 +68,7 @@ export default function Inventory({ db, user, commit, ask }) {
     .filter(
       (i) =>
         (show === "arch" ? i.archived : !i.archived) &&
-        (!query || `${i.name}${i.code}${itemType(i)}${itemColor(i)}${itemThickness(i)}`.toLowerCase().includes(query)) &&
+        (!query || `${i.name}${i.code}${itemType(i)}${itemColor(i)}${itemThickness(i)}${itemDetails(i)}`.toLowerCase().includes(query)) &&
         categoryName(i.category) === category &&
         (show !== "low" || i.quantity <= minStockLevel(i)),
     )
@@ -106,7 +111,7 @@ export default function Inventory({ db, user, commit, ask }) {
       : category === "Glass"
         ? "Thickness (inches)"
         : category === "Accessories"
-          ? "Color / thickness"
+          ? "Specifications"
           : "Details";
 
   async function saveItem(it, o) {
@@ -118,22 +123,66 @@ export default function Inventory({ db, user, commit, ask }) {
         : category === "Accessories"
           ? str(selectedType, "Accessory type", 120)
           : "";
+    const accessorySpecification =
+      category === "Accessories" ? ACCESSORY_SPECIFICATIONS[type] : null;
+    const previousAccessoryDetails = accessoryDetails(it);
+    const sameAccessoryType =
+      it && categoryName(it.category) === "Accessories" && itemType(it) === type;
+    const accessoryValues = accessorySpecification
+      ? Object.fromEntries(
+          accessorySpecification.fields.map(({ key, label }) => [
+            key,
+            str(o[key] ?? "", label, 120, 0),
+          ]),
+        )
+      : {};
+    const specifiedAccessoryColor =
+      accessoryValues.color || accessoryValues.finish || accessoryValues.meshColor || "";
+    const hasAccessoryColorField = Boolean(
+      accessorySpecification?.fields.some(({ key }) =>
+        ["color", "finish", "meshColor"].includes(key),
+      ),
+    );
+    const legacyDescription =
+      previousAccessoryDetails.legacyDescription ||
+      (sameAccessoryType && Object.keys(previousAccessoryDetails).length === 0
+        ? String(it.description ?? "")
+        : "");
+    const accessoryDescription = accessorySpecification
+      ? serializeAccessoryDetails({
+          ...accessoryValues,
+          ...(legacyDescription ? { legacyDescription } : {}),
+        })
+      : it && category === categoryName(it.category) && category === "Accessories"
+        ? it.description ?? ""
+        : "";
     const color =
       category === "Aluminum"
         ? str(o.color, "Color", 80)
         : category === "Glass"
           ? str(o.color === CUSTOM_COLOR ? o.custom_color : o.color, "Glass color/type", 80)
           : category === "Accessories"
-            ? o.color || ""
+            ? accessorySpecification
+              ? specifiedAccessoryColor ||
+                (sameAccessoryType && !hasAccessoryColorField
+                  ? it.color ?? ""
+                  : "")
+              : o.color || ""
             : "";
     const thickness =
       category === "Glass"
         ? num(o.thickness, "Glass thickness (inches)", 0.001)
-        : category === "Accessories" && o.thickness !== "" && o.thickness != null
-          ? num(o.thickness, "Thickness", 0.1)
+        : category === "Accessories" && accessorySpecification
+          ? sameAccessoryType ? it.thickness ?? "" : ""
+          : category === "Accessories" && o.thickness !== "" && o.thickness != null
+            ? num(o.thickness, "Thickness", 0.1)
           : "";
     const description =
-      category === "Aluminum" ? str(o.description, "Description", 200, 0) : "";
+      category === "Aluminum"
+        ? str(o.description, "Description", 200, 0)
+        : category === "Accessories"
+          ? accessoryDescription
+          : "";
     let name;
     if (category === "Others") {
       name = str(o.name, "Item name", 120);
@@ -157,7 +206,12 @@ export default function Inventory({ db, user, commit, ask }) {
             ? it && categoryName(it.category) === "Glass"
               ? it.unit ?? DEFAULT_UNIT_BY_CATEGORY.Glass
               : DEFAULT_UNIT_BY_CATEGORY.Glass
-            : o.unit,
+            : category === "Accessories"
+              ? accessorySpecification?.units[0] ??
+                (sameAccessoryType
+                  ? it.unit ?? DEFAULT_UNIT_BY_CATEGORY.Accessories
+                  : DEFAULT_UNIT_BY_CATEGORY.Accessories)
+              : o.unit,
       cost_price: num(o.cost_price, "Cost price"),
       type,
       color,
@@ -276,6 +330,7 @@ export default function Inventory({ db, user, commit, ask }) {
       ))
     )
       return;
+    setSavingItemAction({ id: it.id, action: "archive" });
     try {
       await commit(
         withLog(
@@ -288,6 +343,8 @@ export default function Inventory({ db, user, commit, ask }) {
     } catch (error) {
       toast(`Could not save your changes: ${error.message}`, "error");
       return;
+    } finally {
+      setSavingItemAction(null);
     }
     toast(archiving ? "Item archived." : "Item restored.", "ok");
   }
@@ -303,6 +360,7 @@ export default function Inventory({ db, user, commit, ask }) {
     )
       return;
 
+    setSavingItemAction({ id: it.id, action: "delete" });
     const snapshot = {
       id: it.id,
       code: it.code,
@@ -331,15 +389,17 @@ export default function Inventory({ db, user, commit, ask }) {
     } catch (error) {
       toast(`Could not delete the item: ${error.message}`, "error");
       return;
+    } finally {
+      setSavingItemAction(null);
     }
     toast("Item deleted. Stock movement history was kept.", "ok");
   }
 
   function exportList() {
     exportCsv("inventory.csv", [
-      ["Code", "Name", "Category", "Type / series", "Color", "Glass thickness (inches)", "Other thickness (mm)", "Unit", "Quantity", "Cost price", "Value at cost", "Archived"],
+      ["Code", "Name", "Category", "Type / series", "Color", "Specifications", "Glass thickness (inches)", "Other thickness (mm)", "Unit", "Quantity", "Cost price", "Value at cost", "Archived"],
       ...list.map((i) => [
-        i.code, i.name, categoryName(i.category), itemType(i), itemColor(i),
+        i.code, i.name, categoryName(i.category), itemType(i), itemColor(i), itemDetails(i, true),
         categoryName(i.category) === "Glass" ? itemThickness(i) : "",
         categoryName(i.category) !== "Glass" ? itemThickness(i) : "",
         unitLabel(i.unit), i.quantity, i.cost_price,
@@ -357,12 +417,52 @@ export default function Inventory({ db, user, commit, ask }) {
     const hasCustomType = Boolean(it && currentType && typeOptions && !typeOptions.includes(currentType));
     const typeValue = it && isSameCategory ? (hasCustomType ? CUSTOM_TYPE : currentType) : typeChoice;
     const customTypeValue = hasCustomType ? currentType : customType;
+    const selectedType = typeValue === CUSTOM_TYPE ? customTypeValue : typeValue;
+    const accessorySpecification =
+      categoryValue === "Accessories" ? ACCESSORY_SPECIFICATIONS[selectedType] : null;
+    const storedAccessoryDetails =
+      isSameCategory && categoryValue === "Accessories" && currentType === selectedType
+        ? accessoryDetails(it)
+        : {};
+    const hasStoredAccessoryColor = ["color", "finish", "meshColor"].some((key) =>
+      Object.prototype.hasOwnProperty.call(storedAccessoryDetails, key),
+    );
+    const legacyAccessoryColor =
+      isSameCategory && categoryValue === "Accessories" && !hasStoredAccessoryColor
+        ? itemColor(it)
+        : "";
+    const accessoryValues = accessorySpecification
+      ? Object.fromEntries(
+          accessorySpecification.fields.map(({ key }) => [
+            key,
+            storedAccessoryDetails[key] ??
+              (["color", "finish", "meshColor"].includes(key) ? legacyAccessoryColor : ""),
+          ]),
+        )
+      : storedAccessoryDetails;
+    const allowedUnits = accessorySpecification?.units ?? UNITS;
+    const defaultUnit = accessorySpecification?.units[0] ?? DEFAULT_UNIT_BY_CATEGORY[categoryValue];
+    const unitValue = allowedUnits.includes(selectedUnitChoice)
+      ? selectedUnitChoice
+      : it && categoryValue === categoryName(it.category) && allowedUnits.includes(it.unit)
+        ? it.unit
+        : defaultUnit;
+    const costPriceUnit =
+      categoryValue === "Accessories"
+        ? accessorySpecification?.units[0] ?? unitValue
+        : categoryValue === "Aluminum"
+          ? DEFAULT_UNIT_BY_CATEGORY.Aluminum
+          : categoryValue === "Glass"
+            ? isSameCategory
+              ? it?.unit ?? DEFAULT_UNIT_BY_CATEGORY.Glass
+              : DEFAULT_UNIT_BY_CATEGORY.Glass
+            : unitValue;
     const colorOptions =
       categoryValue === "Aluminum"
         ? ALUMINUM_COLORS
         : categoryValue === "Glass"
           ? GLASS_COLORS
-          : categoryValue === "Accessories"
+          : categoryValue === "Accessories" && !accessorySpecification
             ? ACCESSORY_COLORS
             : null;
     const currentColor = isSameCategory ? itemColor(it) : "";
@@ -384,9 +484,8 @@ export default function Inventory({ db, user, commit, ask }) {
           setCustomType("");
           setColorChoice("");
           setCustomColor("");
-          const unit = event.currentTarget.form.elements.namedItem("unit");
           const defaultUnit = DEFAULT_UNIT_BY_CATEGORY[event.currentTarget.value];
-          if (unit && defaultUnit) unit.value = defaultUnit;
+          setSelectedUnitChoice(defaultUnit);
         },
       },
       ...(typeOptions
@@ -403,8 +502,22 @@ export default function Inventory({ db, user, commit, ask }) {
               v: typeValue,
               required: true,
               onChange: (event) => {
-                setTypeChoice(event.currentTarget.value);
-                if (event.currentTarget.value !== CUSTOM_TYPE) setCustomType("");
+                const nextType = event.currentTarget.value;
+                const resolvedType = nextType === CUSTOM_TYPE ? "" : nextType;
+                const nextSpecification = ACCESSORY_SPECIFICATIONS[resolvedType];
+                const unit = event.currentTarget.form.elements.namedItem("unit");
+                const currentUnit = unit?.value || selectedUnitChoice;
+                const nextUnit =
+                  categoryValue === "Accessories"
+                    ? nextSpecification?.units[0] ?? DEFAULT_UNIT_BY_CATEGORY.Accessories
+                    : nextSpecification
+                      ? nextSpecification.units.includes(currentUnit)
+                        ? currentUnit
+                        : nextSpecification.units[0]
+                      : currentUnit || DEFAULT_UNIT_BY_CATEGORY[categoryValue];
+                setSelectedUnitChoice(nextUnit);
+                setTypeChoice(nextType);
+                if (nextType !== CUSTOM_TYPE) setCustomType("");
               },
               fieldKey: `${categoryValue}-type`,
             },
@@ -421,6 +534,15 @@ export default function Inventory({ db, user, commit, ask }) {
               fieldKey: `${categoryValue}-custom-type`,
             },
           ]
+        : []),
+      ...(accessorySpecification
+        ? accessorySpecification.fields.map(({ key, label }) => ({
+            l: label,
+            n: key,
+            v: accessoryValues[key] ?? "",
+            maxLength: 120,
+            fieldKey: `${categoryValue}-${selectedType}-${key}`,
+          }))
         : []),
       ...(categoryValue === "Aluminum"
         ? [
@@ -469,7 +591,7 @@ export default function Inventory({ db, user, commit, ask }) {
             },
           ]
         : []),
-      ...(categoryValue === "Glass" || categoryValue === "Accessories"
+      ...(categoryValue === "Glass" || (categoryValue === "Accessories" && !accessorySpecification)
         ? [
             {
               l: categoryValue === "Glass" ? "Glass thickness (inches)" : "Thickness",
@@ -483,25 +605,25 @@ export default function Inventory({ db, user, commit, ask }) {
             },
           ]
         : []),
-      ...(categoryValue !== "Aluminum" && categoryValue !== "Glass"
+      ...(categoryValue === "Others"
         ? [
             {
               l: "Unit of measure",
               n: "unit",
               t: "select",
-              o: UNITS.map((unit) => [unit, unitLabel(unit)]),
-              v: it?.unit ?? DEFAULT_UNIT_BY_CATEGORY[categoryValue],
+              o: allowedUnits.map((unit) => [unit, unitLabel(unit)]),
+              v: unitValue,
+              onChange: (event) => setSelectedUnitChoice(event.currentTarget.value),
+              fieldKey: `${categoryValue}-${selectedType}-unit`,
             },
           ]
         : []),
       ...(it ? [] : [{ l: "Stock quantity *", n: "quantity", t: "number", v: "", step: "any", required: true }]),
       ...(it ? [] : [{ l: "Supplier / Source *", n: "supplier", v: "", required: true }]),
       {
-        l: it ? (
-          "Cost price *"
-        ) : (
+        l: (
           <span className="cost-price-label">
-            Cost price *<span className="cost-price-unit-note"> (per pcs)</span>
+            Cost price *<span className="cost-price-unit-note"> (Per {unitLabel(costPriceUnit).toLowerCase()})</span>
           </span>
         ),
         n: "cost_price",
@@ -571,6 +693,7 @@ export default function Inventory({ db, user, commit, ask }) {
             setCustomType("");
             setColorChoice("");
             setCustomColor("");
+            setSelectedUnitChoice(DEFAULT_UNIT_BY_CATEGORY[CATS[0]]);
             setModal({ item: null });
           }}
         >
@@ -618,8 +741,14 @@ export default function Inventory({ db, user, commit, ask }) {
             ),
             <div className="row">
               {i.archived ? (
-                <button className="btn s sm" onClick={() => deleteArchivedItem(i)}>
+                <button
+                  className="btn s sm"
+                  onClick={() => deleteArchivedItem(i)}
+                  disabled={savingItemAction !== null}
+                  aria-busy={savingItemAction?.id === i.id || undefined}
+                >
                   Delete
+                  {savingItemAction?.id === i.id && savingItemAction.action === "delete" && <LoadingSpinner />}
                 </button>
               ) : (
                 <button
@@ -637,14 +766,21 @@ export default function Inventory({ db, user, commit, ask }) {
                     setCustomType(isCustomType ? currentType : "");
                     setColorChoice(isCustomColor ? CUSTOM_COLOR : currentColor);
                     setCustomColor(isCustomColor ? currentColor : "");
+                    setSelectedUnitChoice(i.unit ?? DEFAULT_UNIT_BY_CATEGORY[categoryName(i.category)]);
                     setModal({ item: i });
                   }}
                 >
                   Edit
                 </button>
               )}
-              <button className="btn s sm" onClick={() => toggleArchive(i)}>
+              <button
+                className="btn s sm"
+                onClick={() => toggleArchive(i)}
+                disabled={savingItemAction !== null}
+                aria-busy={savingItemAction?.id === i.id || undefined}
+              >
                 {i.archived ? "Restore" : "Archive"}
+                {savingItemAction?.id === i.id && savingItemAction.action === "archive" && <LoadingSpinner />}
               </button>
             </div>,
           ],
