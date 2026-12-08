@@ -23,6 +23,9 @@ To build or preview the frontend, run these from the repository root:
 - In the repository settings, open **Pages** and set the build source to **GitHub Actions**.
 - Push to `main` or run the **Deploy to GitHub Pages** workflow manually from the Actions tab.
 - Once the workflow succeeds, the site is available at https://markrusselsantiago.github.io/FINALS/.
+- GitHub Pages hosts only the frontend. To share data between devices, deploy the API separately using [backend/Dockerfile](./backend/Dockerfile) and the hosting provider's Node.js or Docker service.
+- Set the GitHub repository variable `VITE_API_URL` to the public API URL ending in `/api` (for example, `https://your-api-host.example/api`). The Pages workflow injects it at build time; without it, the site uses browser-local IndexedDB.
+- Configure the API host with `SUPABASE_DB_URL`, a private `JWT_SECRET` of at least 32 characters, `NODE_ENV=production`, and `FRONTEND_ORIGIN=https://markrusselsantiago.github.io`. If the host sits behind one reverse proxy, set `TRUST_PROXY=1`. Do not put database credentials or JWT secrets in GitHub variables used by the frontend or commit them to the repository.
 
 ## Layout
 - `frontend/index.html` - the single Vite entry document.

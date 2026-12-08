@@ -37,8 +37,7 @@ jobs:
         working-directory: frontend
         env:
           GITHUB_ACTIONS: "true"
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
