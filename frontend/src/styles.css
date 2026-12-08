@@ -627,6 +627,11 @@
   .app-shell .inquiry-dialog h2 { margin-top: 0; }
   .app-shell .inquiry-meta { margin: 0.25rem 0 1rem; }
   .app-shell .inquiry-message { margin: 1rem 0; border-radius: 0.5rem; background: var(--bg); padding: 0.75rem; white-space: pre-wrap; }
+  .app-shell .inquiry-details { margin: 1rem 0; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; padding: 0.75rem; }
+  .app-shell .inquiry-details h3 { margin: 0 0 0.5rem; }
+  .app-shell .inquiry-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.5rem 1rem; margin: 0; }
+  .app-shell .inquiry-details dt { font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
+  .app-shell .inquiry-details dd { margin: 0; overflow-wrap: anywhere; }
   .app-shell .inquiry-history { margin: 0 0 1rem; white-space: pre-wrap; }
   .app-shell .inquiry-form { grid-template-columns: minmax(0, 1fr); }
   .app-shell .inquiry-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem; }

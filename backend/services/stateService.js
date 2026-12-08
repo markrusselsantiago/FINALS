@@ -325,15 +325,19 @@ async function syncInquiries(connection, rows, user) {
   for (const inquiry of rows) {
     await connection.execute(
       `INSERT INTO customer_inquiries
-       (id, customer_name, contact, subject, message, inquiry_type, status, notes, created_at, updated_at, updated_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?)
+       (id, customer_name, contact, subject, message, inquiry_type, status, notes, created_at, updated_at,
+        updated_by_user_id, email, submission_data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?::jsonb)
        ON CONFLICT (id) DO UPDATE SET customer_name=EXCLUDED.customer_name, contact=EXCLUDED.contact,
        subject=EXCLUDED.subject, message=EXCLUDED.message, inquiry_type=EXCLUDED.inquiry_type,
        status=EXCLUDED.status, notes=EXCLUDED.notes, updated_at=EXCLUDED.updated_at,
-       updated_by_user_id=EXCLUDED.updated_by_user_id`,
+       updated_by_user_id=EXCLUDED.updated_by_user_id,
+       email=COALESCE(EXCLUDED.email, customer_inquiries.email),
+       submission_data=COALESCE(EXCLUDED.submission_data, customer_inquiries.submission_data)`,
       [inquiry.id, inquiry.name, inquiry.contact || "", inquiry.subject, inquiry.message,
         inquiry.type, inquiry.status, inquiry.notes || "", inquiry.created_at || null,
-        inquiry.updated_at || null, user.id],
+        inquiry.updated_at || null, user.id, inquiry.email || null,
+        inquiry.details ? JSON.stringify(inquiry.details) : null],
     );
   }
   await deleteMissing(connection, "customer_inquiries", rows);
@@ -705,191 +709,213 @@ function parseSnapshot(snapshot) {
 
 export async function readApplicationState(user) {
   const pool = getPool();
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
   const owner = user.role === "owner";
   const canInventory = hasPermission(user, "inventory");
   const canTransactions = hasPermission(user, "transactions");
   const canReports = hasPermission(user, "reports");
   const canInquiries = hasPermission(user, "inquiries");
 
-  const queries = {
-    settings: pool.query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('theme', 'state_revision')"),
-    users: owner
-      ? pool.query("SELECT id, employee_id, email, name, role, is_active FROM app_users ORDER BY id")
-      : pool.execute(
-          "SELECT id, employee_id, email, name, role, is_active FROM app_users WHERE id = ?",
-          [user.id],
-        ),
-    items: owner || canInventory || canTransactions || canReports
-      ? pool.query("SELECT * FROM inventory_items ORDER BY id")
-      : Promise.resolve([[]]),
-    movements: owner || canTransactions || canReports
-      ? pool.query("SELECT * FROM stock_movements ORDER BY movement_at DESC, id DESC")
-      : canInventory
-        ? pool.query("SELECT id, item_id, item_snapshot FROM stock_movements ORDER BY id DESC")
+  try {
+    await connection.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    transactionStarted = true;
+    const queries = {
+      settings: connection.query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('theme', 'state_revision')"),
+      users: owner
+        ? connection.query("SELECT id, employee_id, email, name, role, is_active FROM app_users ORDER BY id")
+        : connection.execute(
+            "SELECT id, employee_id, email, name, role, is_active FROM app_users WHERE id = ?",
+            [user.id],
+          ),
+      items: owner || canInventory || canTransactions || canReports
+        ? connection.query("SELECT * FROM inventory_items ORDER BY id")
         : Promise.resolve([[]]),
-    inquiries: owner || canInquiries
-      ? pool.query("SELECT * FROM customer_inquiries ORDER BY created_at DESC, id DESC")
-      : Promise.resolve([[]]),
-    employees: owner
-      ? pool.query("SELECT * FROM employees ORDER BY id")
-      : Promise.resolve([[]]),
-    attendance: owner
-      ? pool.query("SELECT * FROM attendance_records ORDER BY attendance_date, employee_id")
-      : Promise.resolve([[]]),
-    runs: owner || canReports
-      ? pool.query("SELECT * FROM payroll_runs ORDER BY period DESC, id DESC")
-      : Promise.resolve([[]]),
-    payments: owner || canReports
-      ? pool.query("SELECT * FROM payroll_payments ORDER BY paid_on, id")
-      : Promise.resolve([[]]),
-    activities: owner
-      ? pool.query("SELECT user_name, action, detail, created_at FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT 300")
-      : Promise.resolve([[]]),
-  };
-  const [
-    [settings],
-    [accountRows],
-    [itemRows],
-    [movementRows],
-    [inquiryRows],
-    [employeeRows],
-    [attendanceRows],
-    [runRows],
-    [paymentRows],
-    [activityRows],
-  ] = await Promise.all(Object.values(queries));
+      movements: owner || canTransactions || canReports
+        ? connection.query("SELECT * FROM stock_movements ORDER BY movement_at DESC, id DESC")
+        : canInventory
+          ? connection.query("SELECT id, item_id, item_snapshot FROM stock_movements ORDER BY id DESC")
+          : Promise.resolve([[]]),
+      inquiries: owner || canInquiries
+        ? connection.query(
+            `SELECT i.*,
+                    EXISTS (SELECT 1 FROM customer_inquiry_attachments a WHERE a.inquiry_id = i.id) AS photo_available
+             FROM customer_inquiries i ORDER BY i.created_at DESC, i.id DESC`,
+          )
+        : Promise.resolve([[]]),
+      employees: owner
+        ? connection.query("SELECT * FROM employees ORDER BY id")
+        : Promise.resolve([[]]),
+      attendance: owner
+        ? connection.query("SELECT * FROM attendance_records ORDER BY attendance_date, employee_id")
+        : Promise.resolve([[]]),
+      runs: owner || canReports
+        ? connection.query("SELECT * FROM payroll_runs ORDER BY period DESC, id DESC")
+        : Promise.resolve([[]]),
+      payments: owner || canReports
+        ? connection.query("SELECT * FROM payroll_payments ORDER BY paid_on, id")
+        : Promise.resolve([[]]),
+      activities: owner
+        ? connection.query("SELECT user_name, action, detail, created_at FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT 300")
+        : Promise.resolve([[]]),
+    };
+    const [
+      [settings],
+      [accountRows],
+      [itemRows],
+      [movementRows],
+      [inquiryRows],
+      [employeeRows],
+      [attendanceRows],
+      [runRows],
+      [paymentRows],
+      [activityRows],
+    ] = await Promise.all(Object.values(queries));
 
-  const permissionMap = new Map();
-  if (accountRows.length) {
-    const userIds = accountRows.map((account) => account.id);
-    const placeholders = userIds.map(() => "?").join(",");
-    const [permissionRows] = await pool.execute(
-      `SELECT user_id, permission_code FROM app_user_permissions
-       WHERE user_id IN (${placeholders}) ORDER BY permission_code`,
-      userIds,
-    );
-    for (const row of permissionRows) {
-      const permissions = permissionMap.get(number(row.user_id)) || [];
-      permissions.push(row.permission_code);
-      permissionMap.set(number(row.user_id), permissions);
+    const permissionMap = new Map();
+    if (accountRows.length) {
+      const userIds = accountRows.map((account) => account.id);
+      const placeholders = userIds.map(() => "?").join(",");
+      const [permissionRows] = await connection.execute(
+        `SELECT user_id, permission_code FROM app_user_permissions
+         WHERE user_id IN (${placeholders}) ORDER BY permission_code`,
+        userIds,
+      );
+      for (const row of permissionRows) {
+        const permissions = permissionMap.get(number(row.user_id)) || [];
+        permissions.push(row.permission_code);
+        permissionMap.set(number(row.user_id), permissions);
+      }
     }
+
+    const users = accountRows.map((account) => ({
+      id: number(account.id),
+      employee_id: number(account.employee_id),
+      email: account.email,
+      name: account.name,
+      role: account.role,
+      perms: permissionMap.get(number(account.id)) || [],
+      active: number(account.is_active),
+    }));
+    const revision = Number(settings.find((setting) => setting.setting_key === "state_revision")?.setting_value || 0);
+    const theme = settings.find((setting) => setting.setting_key === "theme")?.setting_value || "light";
+
+    const result = {
+      revision,
+      data: {
+        items: itemRows.map((item) => ({
+          id: number(item.id),
+          code: item.code,
+          name: item.name,
+          category: item.category,
+          type: item.item_type,
+          description: item.description,
+          color: item.color,
+          thickness: number(item.thickness_value),
+          unit: item.unit,
+          quantity: number(item.quantity),
+          min_stock: number(item.min_stock),
+          cost_price: number(item.cost_price),
+          selling_price: number(item.selling_price),
+          archived: number(item.is_archived),
+        })),
+        tx: movementRows.map((movement) => ({
+          id: number(movement.id),
+          item_id: number(movement.item_id),
+          item_snapshot: parseSnapshot(movement.item_snapshot),
+          type: movement.movement_type,
+          quantity: number(movement.quantity),
+          unit: movement.unit,
+          unit_cost: number(movement.unit_cost),
+          unit_price: number(movement.unit_price),
+          reason: movement.reason,
+          supplier: movement.supplier,
+          project_ref: movement.project_ref,
+          user: movement.created_by_name,
+          at: movement.movement_at,
+        })),
+        inq: inquiryRows.map((inquiry) => ({
+          id: number(inquiry.id),
+          name: inquiry.customer_name,
+          contact: inquiry.contact,
+          email: inquiry.email,
+          subject: inquiry.subject,
+          message: inquiry.message,
+          type: inquiry.inquiry_type,
+          status: inquiry.status,
+          details: parseSnapshot(inquiry.submission_data),
+          photoAvailable: inquiry.photo_available,
+          notes: inquiry.notes,
+          at: inquiry.created_at,
+          created_at: inquiry.created_at,
+          updated_at: inquiry.updated_at,
+          updated_by_user_id: number(inquiry.updated_by_user_id),
+        })),
+        emps: employeeRows.map((employee) => ({
+          id: number(employee.id),
+          emp_no: employee.emp_no,
+          first_name: employee.first_name,
+          last_name: employee.last_name,
+          name: employee.full_name,
+          address: employee.address,
+          contact: employee.contact,
+          position: employee.position,
+          status: employee.status,
+          pay_type: employee.pay_type,
+          rate: number(employee.rate),
+        })),
+        attendance: attendanceRows.map((record) => ({
+          id: number(record.id),
+          employee_id: number(record.employee_id),
+          date: record.attendance_date,
+          status: record.status,
+          deduction: number(record.deduction),
+          updated_at: record.updated_at,
+        })),
+        runs: runRows.map((run) => ({
+          id: number(run.id),
+          employee_id: number(run.employee_id),
+          period: run.period,
+          pay_type: run.pay_type,
+          rate: number(run.rate),
+          days_worked: number(run.days_worked),
+          attendance_days: number(run.attendance_days),
+          present_days: number(run.present_days),
+          half_days: number(run.half_days),
+          basic_pay: number(run.basic_pay),
+          overtime: number(run.overtime),
+          allowances: number(run.allowances),
+          deductions: number(run.deductions),
+          attendance_deductions: number(run.attendance_deductions),
+          net_pay: number(run.net_pay),
+          at: run.created_at,
+          updated_at: run.updated_at,
+        })),
+        pays: paymentRows.map((payment) => ({
+          id: number(payment.id),
+          run_id: number(payment.payroll_run_id),
+          amount: number(payment.amount),
+          paid_on: payment.paid_on,
+          note: payment.note,
+        })),
+        act: activityRows.map((activity) => ({
+          at: activity.created_at,
+          user: activity.user_name,
+          action: activity.action,
+          detail: activity.detail,
+        })),
+        users,
+        session: { uid: number(user.id), exp: user.tokenExpiresAt },
+        theme,
+      },
+    };
+    await connection.commit();
+    transactionStarted = false;
+    return result;
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
   }
-
-  const users = accountRows.map((account) => ({
-    id: number(account.id),
-    employee_id: number(account.employee_id),
-    email: account.email,
-    name: account.name,
-    role: account.role,
-    perms: permissionMap.get(number(account.id)) || [],
-    active: number(account.is_active),
-  }));
-  const revision = Number(settings.find((setting) => setting.setting_key === "state_revision")?.setting_value || 0);
-  const theme = settings.find((setting) => setting.setting_key === "theme")?.setting_value || "light";
-
-  return {
-    revision,
-    data: {
-      items: itemRows.map((item) => ({
-        id: number(item.id),
-        code: item.code,
-        name: item.name,
-        category: item.category,
-        type: item.item_type,
-        description: item.description,
-        color: item.color,
-        thickness: number(item.thickness_value),
-        unit: item.unit,
-        quantity: number(item.quantity),
-        min_stock: number(item.min_stock),
-        cost_price: number(item.cost_price),
-        selling_price: number(item.selling_price),
-        archived: number(item.is_archived),
-      })),
-      tx: movementRows.map((movement) => ({
-        id: number(movement.id),
-        item_id: number(movement.item_id),
-        item_snapshot: parseSnapshot(movement.item_snapshot),
-        type: movement.movement_type,
-        quantity: number(movement.quantity),
-        unit: movement.unit,
-        unit_cost: number(movement.unit_cost),
-        unit_price: number(movement.unit_price),
-        reason: movement.reason,
-        supplier: movement.supplier,
-        project_ref: movement.project_ref,
-        user: movement.created_by_name,
-        at: movement.movement_at,
-      })),
-      inq: inquiryRows.map((inquiry) => ({
-        id: number(inquiry.id),
-        name: inquiry.customer_name,
-        contact: inquiry.contact,
-        subject: inquiry.subject,
-        message: inquiry.message,
-        type: inquiry.inquiry_type,
-        status: inquiry.status,
-        notes: inquiry.notes,
-        created_at: inquiry.created_at,
-        updated_at: inquiry.updated_at,
-        updated_by_user_id: number(inquiry.updated_by_user_id),
-      })),
-      emps: employeeRows.map((employee) => ({
-        id: number(employee.id),
-        emp_no: employee.emp_no,
-        first_name: employee.first_name,
-        last_name: employee.last_name,
-        name: employee.full_name,
-        address: employee.address,
-        contact: employee.contact,
-        position: employee.position,
-        status: employee.status,
-        pay_type: employee.pay_type,
-        rate: number(employee.rate),
-      })),
-      attendance: attendanceRows.map((record) => ({
-        id: number(record.id),
-        employee_id: number(record.employee_id),
-        date: record.attendance_date,
-        status: record.status,
-        deduction: number(record.deduction),
-        updated_at: record.updated_at,
-      })),
-      runs: runRows.map((run) => ({
-        id: number(run.id),
-        employee_id: number(run.employee_id),
-        period: run.period,
-        pay_type: run.pay_type,
-        rate: number(run.rate),
-        days_worked: number(run.days_worked),
-        attendance_days: number(run.attendance_days),
-        present_days: number(run.present_days),
-        half_days: number(run.half_days),
-        basic_pay: number(run.basic_pay),
-        overtime: number(run.overtime),
-        allowances: number(run.allowances),
-        deductions: number(run.deductions),
-        attendance_deductions: number(run.attendance_deductions),
-        net_pay: number(run.net_pay),
-        at: run.created_at,
-        updated_at: run.updated_at,
-      })),
-      pays: paymentRows.map((payment) => ({
-        id: number(payment.id),
-        run_id: number(payment.payroll_run_id),
-        amount: number(payment.amount),
-        paid_on: payment.paid_on,
-        note: payment.note,
-      })),
-      act: activityRows.map((activity) => ({
-        at: activity.created_at,
-        user: activity.user_name,
-        action: activity.action,
-        detail: activity.detail,
-      })),
-      users,
-      session: { uid: number(user.id), exp: user.tokenExpiresAt },
-      theme,
-    },
-  };
 }

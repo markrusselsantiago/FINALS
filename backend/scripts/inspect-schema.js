@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { closePool, getPool } from "../config/database.js";
 
 async function main() {

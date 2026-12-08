@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { closePool, getPool } from "../config/database.js";
 import { hashPassword } from "../services/authService.js";
 import { ask, askSecret } from "./prompts.js";

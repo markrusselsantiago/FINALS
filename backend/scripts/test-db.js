@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { closePool } from "../config/database.js";
 import { inspectDatabaseConnection } from "../services/databaseService.js";
 

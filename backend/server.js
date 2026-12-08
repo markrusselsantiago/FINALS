@@ -5,10 +5,11 @@ import { closePool } from "./config/database.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/authRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
+import submissionRoutes from "./routes/submissionRoutes.js";
 import stateRoutes from "./routes/stateRoutes.js";
 
 const app = express();
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 4000);
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173")
   .split(",")
   .map((origin) => origin.trim())
@@ -47,6 +48,7 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   }),
 );
+app.use("/api", submissionRoutes);
 app.use(express.json({ limit: "20mb" }));
 
 app.use("/api/health", healthRoutes);

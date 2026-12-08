@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "test": "node --test test/submissionRoutes.test.js",
     "bootstrap:owner": "node scripts/bootstrap-owner.js",
     "reset:owner-password": "node scripts/reset-owner-password.js",
     "test:db": "node scripts/test-db.js",
@@ -19,6 +20,7 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
     "pg": "^8.16.3"
   }
 }

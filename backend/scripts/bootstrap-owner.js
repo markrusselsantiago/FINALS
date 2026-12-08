@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { closePool, getPool } from "../config/database.js";
 import { createOwnerAccount } from "../controllers/authController.js";
 import { ask, askSecret } from "./prompts.js";

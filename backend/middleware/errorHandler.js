@@ -7,9 +7,10 @@ export function errorHandler(error, _request, response, next) {
 
   const status = Number(error.statusCode || error.status);
   const clientError = Number.isInteger(status) && status >= 400 && status < 500;
-  if (!clientError) console.error(error);
+  const unavailable = status === 503;
+  if (!clientError && !unavailable) console.error(error);
 
-  response.status(clientError ? status : 500).json({
-    error: clientError ? error.message : "Internal server error.",
+  response.status(clientError ? status : unavailable ? 503 : 500).json({
+    error: clientError || unavailable ? error.message : "Internal server error.",
   });
 }

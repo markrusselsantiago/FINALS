@@ -59,3 +59,21 @@ export function apiSaveState(data, expectedRevision) {
     body: { data, expectedRevision },
   });
 }
+
+export async function apiDownloadInquiryPhoto(id) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/inquiries/${encodeURIComponent(id)}/photo`, {
+      credentials: "include",
+      headers: { Accept: "application/octet-stream" },
+    });
+  } catch (error) {
+    throw new Error(`Could not connect to the PostgreSQL API. Check that the backend is running: ${error.message}`);
+  }
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.error || `The API request failed with status ${response.status}.`);
+  }
+  return response.blob();
+}

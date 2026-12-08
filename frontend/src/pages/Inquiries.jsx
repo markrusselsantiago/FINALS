@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { ModuleHeading, ModuleLoadingState, Sidebar } from "../lib/shell.jsx";
 import { Badge, BusyButton, LoadingSpinner, Table } from "../lib/ui.jsx";
-import { apiConfigured, apiLogout } from "../lib/api.js";
+import { apiConfigured, apiDownloadInquiryPhoto, apiLogout } from "../lib/api.js";
 import { applyTheme, can, canAccessSystem, getCachedDB, loadDB, saveDB, sessionUser } from "../lib/core.js";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
+const isQuote = (inquiry) => inquiry.type === "quotation" || inquiry.kind === "quotation";
 
 function statusStyle(status) {
   if (status === "New") return "i";
@@ -24,6 +25,8 @@ export default function Inquiries() {
   const [statusFilter, setStatusFilter] = useState("");
   const [activeInquiry, setActiveInquiry] = useState(null);
   const [savingInquiry, setSavingInquiry] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("New");
   const [note, setNote] = useState("");
@@ -80,7 +83,8 @@ export default function Inquiries() {
       const matchesStatus = !statusFilter || inquiry.status === statusFilter;
       const matchesSearch =
         !query ||
-        [inquiry.name, inquiry.contact, inquiry.subject, inquiry.message]
+        [inquiry.name, inquiry.contact, inquiry.email, inquiry.subject, inquiry.message,
+          ...Object.values(inquiry.details || {})]
           .join(" ")
           .toLowerCase()
           .includes(query);
@@ -112,6 +116,29 @@ export default function Inquiries() {
     setActiveInquiry(inquiry);
     setEditStatus(inquiry.status);
     setNote("");
+    setPhotoError("");
+  }
+
+  async function downloadInquiryPhoto() {
+    if (!activeInquiry) return;
+    setPhotoBusy(true);
+    setPhotoError("");
+    try {
+      const photo = await apiDownloadInquiryPhoto(activeInquiry.id);
+      const url = URL.createObjectURL(photo);
+      const link = document.createElement("a");
+      link.href = url;
+      const extension = photo.type === "image/jpeg" ? "jpg" : photo.type === "image/png" ? "png" : "webp";
+      link.download = `quote-request-${activeInquiry.id}.${extension}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setPhotoError(`Could not download the quote photo: ${error.message}`);
+    } finally {
+      setPhotoBusy(false);
+    }
   }
 
   async function saveInquiry(event) {
@@ -327,13 +354,13 @@ export default function Inquiries() {
               rows={filteredInquiries.map((inquiry) => ({
                 key: inquiry.id,
                 cells: [
-                  inquiry.at,
+                  inquiry.at || inquiry.created_at,
                   inquiry.name,
                   inquiry.contact,
                   <div>
                     <b>{inquiry.subject}</b>
                   </div>,
-                  <Badge>{inquiry.kind === "quotation" ? "Quotation" : "Inquiry"}</Badge>,
+                  <Badge>{isQuote(inquiry) ? "Quotation" : "Inquiry"}</Badge>,
                   <Badge k={statusStyle(inquiry.status)}>{inquiry.status}</Badge>,
                   <button
                     className="btn s sm"
@@ -367,12 +394,45 @@ export default function Inquiries() {
               {activeInquiry.subject}
             </h2>
             <p className="mu inquiry-meta">
-              {activeInquiry.name} · {activeInquiry.contact} ·{" "}
-              {activeInquiry.at}
+              {activeInquiry.name} · {activeInquiry.contact}
+              {activeInquiry.email && <> · <a href={`mailto:${activeInquiry.email}`}>{activeInquiry.email}</a></>}
+              {" · "}
+              {activeInquiry.at || activeInquiry.created_at}
             </p>
+            {isQuote(activeInquiry) && activeInquiry.details && (
+              <section className="inquiry-details" aria-label="Quote request details">
+                <h3>Quote request details</h3>
+                <dl>
+                  {[
+                    ["Category", activeInquiry.details.category],
+                    ["Service", activeInquiry.details.service],
+                    ["Custom service", activeInquiry.details.customService],
+                    ["Unit / number", activeInquiry.details.unitNumber],
+                    ["Street", activeInquiry.details.streetName],
+                    ["Barangay", activeInquiry.details.barangay],
+                    ["Municipality", activeInquiry.details.municipality],
+                    ["Province", activeInquiry.details.province],
+                    ["Postal code", activeInquiry.details.postalCode],
+                  ].filter(([, value]) => value).map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
             <div className="inquiry-message">
               {activeInquiry.message}
             </div>
+            {activeInquiry.photoAvailable && (
+              <div>
+                <button className="btn s" disabled={photoBusy} onClick={downloadInquiryPhoto} type="button">
+                  {photoBusy ? "Downloading photo…" : "Download attached photo"}
+                </button>
+                {photoError && <p className="msg" role="alert">{photoError}</p>}
+              </div>
+            )}
             <h3>History</h3>
             <p className="mu inquiry-history">
               {activeInquiry.notes || "No notes yet."}
