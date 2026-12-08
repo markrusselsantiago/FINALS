@@ -522,14 +522,14 @@
     background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
   }
   .app-shell table.inventory-table th:nth-child(1) { width: 8%; }
-  .app-shell table.inventory-table th:nth-child(2) { width: 24%; }
-  .app-shell table.inventory-table th:nth-child(3) { width: 13%; }
+  .app-shell table.inventory-table th:nth-child(2) { width: 22%; }
+  .app-shell table.inventory-table th:nth-child(3) { width: 12%; }
   .app-shell table.inventory-table th:nth-child(4) { width: 11%; }
   .app-shell table.inventory-table th:nth-child(5) { width: 6%; }
   .app-shell table.inventory-table th:nth-child(6) { width: 7%; }
   .app-shell table.inventory-table th:nth-child(7) { width: 7%; }
   .app-shell table.inventory-table th:nth-child(8) { width: 8%; }
-  .app-shell table.inventory-table th:nth-child(9) { width: 8%; }
+  .app-shell table.inventory-table th:nth-child(9) { width: 11%; }
   .app-shell table.inventory-table th:nth-child(10) { width: 8%; }
   .app-shell .tw table.inventory-table th { text-align: center !important; }
   .app-shell .tw table.inventory-table td { text-align: center !important; }
@@ -676,8 +676,9 @@
   .app-shell .stock-movement-message { animation: stock-movement-message-fade 500ms ease 4500ms forwards; }
 
   /* badges and notes */
-  .app-shell .bg { display: inline-block; border-radius: 9999px; background: var(--bd); padding: 0 0.5rem; font-size: 0.75rem; text-transform: capitalize; }
+  .app-shell .bg { display: inline-block; border-radius: 9999px; background: #dcfce7; color: #166534; padding: 0 0.5rem; font-size: 0.75rem; text-transform: capitalize; }
   .app-shell .bg.ok { background: #dcfce7 !important; color: #166534 !important; }
+  .app-shell .bg.module-access { background: #f0f9ff !important; color: #0c4a6e !important; }
   .app-shell .bg.w { background: #fef3c7 !important; color: #92400e !important; }
   .app-shell .bg.d { background: #fee2e2 !important; color: #991b1b !important; }
   .app-shell .bg.i { background: #e0f2fe !important; color: #075985 !important; }

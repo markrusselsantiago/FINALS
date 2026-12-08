@@ -432,10 +432,10 @@ export default function Staff({ db, user, commit, ask }) {
                 <strong>{x.name}</strong>,
                 <Badge k={x.role === "owner" ? "i" : ""}>{x.role}</Badge>,
                 x.role === "owner" ? (
-                  <Badge k="ok">Full access</Badge>
+                  <Badge k="module-access">Full access</Badge>
                 ) : permissions.length ? (
                   <div className="account-permissions">
-                    {permissions.map((permission) => <Badge key={permission}>{permission}</Badge>)}
+                    {permissions.map((permission) => <Badge key={permission} k="module-access">{permission}</Badge>)}
                   </div>
                 ) : (
                   <span className="mu">No modules assigned</span>
