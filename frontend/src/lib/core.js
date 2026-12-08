@@ -2,6 +2,8 @@ import {
   apiConfigured,
   apiGetState,
   apiSaveState,
+  apiSendInquiryReply,
+  apiUpdateInquiry,
 } from "./api.js";
 
 export const KEY = "gai-prototype-v1";
@@ -417,6 +419,89 @@ export async function saveDB(db) {
   }
   await saveLocalDB(stateToCache);
   cachedDatabase = stateToCache;
+}
+
+export async function saveInquiryUpdate(db, inquiryId, { status, note }) {
+  if (!apiConfigured || !db.session?.uid) {
+    await saveDB(db);
+    return db;
+  }
+  if (!Number.isSafeInteger(apiRevision)) {
+    throw new Error("The current database revision is unavailable. Reload the page before saving.");
+  }
+
+  const result = await apiUpdateInquiry(inquiryId, {
+    status,
+    note,
+    expectedRevision: apiRevision,
+  });
+  const revision = Number(result.revision);
+  if (!Number.isSafeInteger(revision) || revision < 0 || !result.inquiry) {
+    throw new Error("The API returned an invalid inquiry update. Reload the page before saving again.");
+  }
+  apiRevision = revision;
+
+  const stateToCache = {
+    ...db,
+    revision,
+    inq: (db.inq || []).map((inquiry) =>
+      Number(inquiry.id) === Number(inquiryId)
+        ? {
+            ...inquiry,
+            status: result.inquiry.status,
+            notes: result.inquiry.notes,
+            updated_at: result.inquiry.updatedAt,
+          }
+        : inquiry,
+    ),
+  };
+  await saveLocalDB(stateToCache);
+  cachedDatabase = stateToCache;
+  return stateToCache;
+}
+
+export async function sendInquiryReply(db, inquiryId, message, user) {
+  const result = await apiSendInquiryReply(inquiryId, message);
+  const revision = Number(result.revision);
+  if (
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    !result.reply ||
+    !result.inquiry ||
+    !["Contacted", "Quoted"].includes(result.inquiry.status)
+  ) {
+    throw new Error("The API returned an invalid email reply update. Reload the page before continuing.");
+  }
+  apiRevision = revision;
+
+  const activity = {
+    at: result.inquiry.updatedAt,
+    user: user.name,
+    action: "INQUIRY_UPDATE",
+    detail: `#${inquiryId} -> ${result.inquiry.status} (email sent)`,
+  };
+  const stateToCache = {
+    ...db,
+    revision,
+    inq: (db.inq || []).map((inquiry) =>
+      Number(inquiry.id) === Number(inquiryId)
+        ? {
+            ...inquiry,
+            status: result.inquiry.status,
+            updated_at: result.inquiry.updatedAt,
+          }
+        : inquiry,
+    ),
+    act: [activity, ...(db.act || [])].slice(0, 300),
+  };
+  cachedDatabase = stateToCache;
+  let warning = "";
+  try {
+    await saveLocalDB(stateToCache);
+  } catch (error) {
+    warning = `The email was sent and the server was updated, but the local cache could not be refreshed: ${error.message}`;
+  }
+  return { database: stateToCache, reply: result.reply, inquiry: result.inquiry, warning };
 }
 
 export function canAccessSystem(user) {

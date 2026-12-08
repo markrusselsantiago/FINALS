@@ -3,6 +3,7 @@ import {
   migrationStatus,
   readApplicationState,
   saveApplicationState,
+  updateInquiryRecord,
 } from "../services/stateService.js";
 
 export async function getState(request, response, next) {
@@ -22,6 +23,24 @@ export async function putState(request, response, next) {
 
     const revision = await saveApplicationState(request.user, data, Number(expectedRevision));
     response.status(200).json({ revision });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function patchInquiry(request, response, next) {
+  try {
+    const { status, note, expectedRevision } = request.body || {};
+    if (!Number.isSafeInteger(Number(expectedRevision)) || Number(expectedRevision) < 0) {
+      return response.status(400).json({ error: "expectedRevision must be a non-negative integer." });
+    }
+
+    const result = await updateInquiryRecord(
+      request.user,
+      request.params.id,
+      { status, note, expectedRevision: Number(expectedRevision) },
+    );
+    response.status(200).json(result);
   } catch (error) {
     next(error);
   }

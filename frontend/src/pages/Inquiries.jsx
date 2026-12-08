@@ -2,8 +2,23 @@ import { useEffect, useMemo, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { ModuleHeading, ModuleLoadingState, Sidebar } from "../lib/shell.jsx";
 import { Badge, BusyButton, LoadingSpinner, Table } from "../lib/ui.jsx";
-import { apiConfigured, apiDownloadInquiryPhoto, apiLogout } from "../lib/api.js";
-import { applyTheme, can, canAccessSystem, getCachedDB, loadDB, saveDB, sessionUser } from "../lib/core.js";
+import {
+  apiConfigured,
+  apiDownloadInquiryPhoto,
+  apiGetInquiryReplies,
+  apiLogout,
+} from "../lib/api.js";
+import {
+  applyTheme,
+  can,
+  canAccessSystem,
+  getCachedDB,
+  loadDB,
+  saveDB,
+  saveInquiryUpdate,
+  sendInquiryReply,
+  sessionUser,
+} from "../lib/core.js";
 const STATUSES = ["New", "Contacted", "Quoted", "Completed"];
 const isQuote = (inquiry) => inquiry.type === "quotation" || inquiry.kind === "quotation";
 
@@ -27,8 +42,12 @@ export default function Inquiries() {
   const [savingInquiry, setSavingInquiry] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [replies, setReplies] = useState([]);
+  const [repliesLoading, setRepliesLoading] = useState(false);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+  const [replyError, setReplyError] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
-  const [editStatus, setEditStatus] = useState("New");
   const [note, setNote] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -73,6 +92,34 @@ export default function Inquiries() {
   }, [toast]);
 
   useEffect(() => {
+    if (!activeInquiry) return undefined;
+    let cancelled = false;
+    setReplies([]);
+    setReplyDraft("");
+    setReplyError("");
+    if (!apiConfigured) {
+      setRepliesLoading(false);
+      return undefined;
+    }
+
+    setRepliesLoading(true);
+    apiGetInquiryReplies(activeInquiry.id)
+      .then(({ replies: loadedReplies }) => {
+        if (!cancelled) setReplies(loadedReplies);
+      })
+      .catch((error) => {
+        if (!cancelled) setReplyError(`Could not load email history: ${error.message}`);
+      })
+      .finally(() => {
+        if (!cancelled) setRepliesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeInquiry?.id]);
+
+  useEffect(() => {
     if (database) applyTheme(database.theme || "light");
   }, [database?.theme]);
 
@@ -104,6 +151,18 @@ export default function Inquiries() {
     }
   }
 
+  async function persistInquiry(nextDatabase, inquiryId, changes) {
+    try {
+      const savedDatabase = await saveInquiryUpdate(nextDatabase, inquiryId, changes);
+      setDatabase(savedDatabase);
+      setInitialError("");
+      return true;
+    } catch (error) {
+      setInitialError(`Could not save your changes: ${error.message}`);
+      return false;
+    }
+  }
+
   async function updateTheme() {
     if (!database) return;
     await persist({
@@ -114,7 +173,6 @@ export default function Inquiries() {
 
   function openInquiry(inquiry) {
     setActiveInquiry(inquiry);
-    setEditStatus(inquiry.status);
     setNote("");
     setPhotoError("");
   }
@@ -141,6 +199,42 @@ export default function Inquiries() {
     }
   }
 
+  async function sendReply(event) {
+    event.preventDefault();
+    if (!activeInquiry || !replyDraft.trim()) return;
+    setReplyBusy(true);
+    setReplyError("");
+    try {
+      const { database: updatedDatabase, reply, inquiry, warning } = await sendInquiryReply(
+        database,
+        activeInquiry.id,
+        replyDraft,
+        user,
+      );
+      setDatabase(updatedDatabase);
+      setReplies((currentReplies) => [...currentReplies, reply]);
+      setActiveInquiry((currentInquiry) => currentInquiry
+        ? { ...currentInquiry, status: inquiry.status, updated_at: inquiry.updatedAt }
+        : currentInquiry);
+      setReplyDraft("");
+      setReplyError(warning);
+      setToast(isQuote(activeInquiry) ? "Email sent. Inquiry status set to Quoted." : "Email sent. Inquiry status set to Contacted.");
+    } catch (error) {
+      const sendError = /email was sent/i.test(error.message)
+        ? error.message
+        : `Could not send the email reply: ${error.message}`;
+      try {
+        const { replies: latestReplies } = await apiGetInquiryReplies(activeInquiry.id);
+        setReplies(latestReplies);
+        setReplyError(sendError);
+      } catch (refreshError) {
+        setReplyError(`${sendError} Could not refresh the email history: ${refreshError.message}`);
+      }
+    } finally {
+      setReplyBusy(false);
+    }
+  }
+
   async function saveInquiry(event) {
     event.preventDefault();
     if (!activeInquiry || !database || !user) return;
@@ -156,7 +250,7 @@ export default function Inquiries() {
       inquiry.id === activeInquiry.id
         ? {
             ...inquiry,
-            status: editStatus,
+          status: activeInquiry.status,
             notes: cleanNote
               ? `${inquiry.notes ? `${inquiry.notes}\n` : ""}[${updatedAt} - ${user.name}] ${cleanNote}`
               : inquiry.notes || "",
@@ -168,7 +262,7 @@ export default function Inquiries() {
       at: updatedAt,
       user: user.name,
       action: "INQUIRY_UPDATE",
-      detail: `#${activeInquiry.id} -> ${editStatus}`,
+      detail: `#${activeInquiry.id} follow-up note saved`,
     };
     const nextDatabase = {
       ...database,
@@ -178,9 +272,9 @@ export default function Inquiries() {
 
     setSavingInquiry(true);
     try {
-      if (await persist(nextDatabase)) {
+      if (await persistInquiry(nextDatabase, activeInquiry.id, { status: activeInquiry.status, note: cleanNote })) {
         setActiveInquiry(null);
-        setToast("Inquiry updated.");
+        setToast("Follow-up note saved.");
       }
     } finally {
       setSavingInquiry(false);
@@ -398,6 +492,8 @@ export default function Inquiries() {
               {activeInquiry.email && <> · <a href={`mailto:${activeInquiry.email}`}>{activeInquiry.email}</a></>}
               {" · "}
               {activeInquiry.at || activeInquiry.created_at}
+              {" · "}
+              <Badge k={statusStyle(activeInquiry.status)}>{activeInquiry.status}</Badge>
             </p>
             {isQuote(activeInquiry) && activeInquiry.details && (
               <section className="inquiry-details" aria-label="Quote request details">
@@ -437,20 +533,64 @@ export default function Inquiries() {
             <p className="mu inquiry-history">
               {activeInquiry.notes || "No notes yet."}
             </p>
-            <form className="fg inquiry-form" onSubmit={saveInquiry}>
-              <label className="fl">
-                Status
-                <select
-                  onChange={(event) => setEditStatus(event.target.value)}
-                  value={editStatus}
-                >
-                  {STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
+            <section aria-labelledby="inquiry-replies-title" className="inquiry-replies">
+              <h3 id="inquiry-replies-title">Email replies</h3>
+              {repliesLoading ? (
+                <p className="mu" role="status">Loading email history…</p>
+              ) : replies.length ? (
+                <ol className="inquiry-reply-list">
+                  {replies.map((reply) => (
+                    <li className="inquiry-reply" key={reply.id}>
+                      <div className="inquiry-reply-meta">
+                        <b>{reply.senderName}</b>
+                        <span className={`inquiry-delivery-status ${reply.deliveryStatus}`}>
+                          {reply.deliveryStatus === "sent" ? "Sent" : reply.deliveryStatus === "failed" ? "Failed" : "Pending"}
+                        </span>
+                        <time dateTime={reply.sentAt || reply.createdAt}>
+                          {new Date(reply.sentAt || reply.createdAt).toLocaleString()}
+                        </time>
+                      </div>
+                      <p>{reply.message}</p>
+                      {reply.deliveryStatus === "failed" && (
+                        <p className="mu">This reply was not delivered. Check the backend email settings before sending again.</p>
+                      )}
+                    </li>
                   ))}
-                </select>
-              </label>
+                </ol>
+              ) : (
+                <p className="mu inquiry-history">No email replies yet.</p>
+              )}
+              {replyError && <div className="msg" role="alert">{replyError}</div>}
+              {!apiConfigured && (
+                <p className="mu">Email replies require the PostgreSQL API connection.</p>
+              )}
+              {apiConfigured && !activeInquiry.email && (
+                <p className="mu">This inquiry has no customer email address, so it cannot be replied to by email.</p>
+              )}
+              <form className="fg inquiry-reply-form" onSubmit={sendReply}>
+                <label className="fl">
+                  Reply by email{activeInquiry.email ? ` to ${activeInquiry.email}` : ""}
+                  <textarea
+                    maxLength="10000"
+                    onChange={(event) => setReplyDraft(event.target.value)}
+                    placeholder="Write your response. For quotations, include the price and any terms in your message."
+                    value={replyDraft}
+                  />
+                </label>
+                <div className="inquiry-actions">
+                  <button
+                    className="btn"
+                    disabled={replyBusy || !apiConfigured || !activeInquiry.email || !replyDraft.trim()}
+                    aria-busy={replyBusy}
+                    type="submit"
+                  >
+                    {replyBusy && <LoadingSpinner />}
+                    {replyBusy ? "Sending…" : "Send email reply"}
+                  </button>
+                </div>
+              </form>
+            </section>
+            <form className="fg inquiry-form" onSubmit={saveInquiry}>
               <label className="fl">
                 Add follow-up / quotation note
                 <textarea
@@ -475,12 +615,12 @@ export default function Inquiries() {
                 </button>
                 <button
                   className="btn"
-                  disabled={savingInquiry}
+                  disabled={savingInquiry || !note.trim()}
                   aria-busy={savingInquiry}
                   type="submit"
                 >
                   {savingInquiry && <LoadingSpinner />}
-                  {savingInquiry ? "Saving…" : "Save"}
+                  {savingInquiry ? "Saving…" : "Save note"}
                 </button>
               </div>
             </form>

@@ -4,6 +4,8 @@ import multer from "multer";
 import { createSubmissionController } from "../controllers/submissionController.js";
 import { requireAuthentication, requirePermission } from "../middleware/auth.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
+import { createInquiryReplyController } from "../controllers/inquiryReplyController.js";
+import { sendInquiryReplyEmail } from "../services/mailService.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const upload = multer({
@@ -51,9 +53,10 @@ const submissionRateLimit = createRateLimiter({
   message: "Too many submissions. Please try again later.",
 });
 
-export function createSubmissionRoutes({ poolProvider } = {}) {
+export function createSubmissionRoutes({ poolProvider, sendEmail = sendInquiryReplyEmail } = {}) {
   const router = Router();
   const controller = createSubmissionController(poolProvider);
+  const replyController = createInquiryReplyController({ poolProvider, sendEmail });
 
   router.post(
     "/inquiries",
@@ -72,6 +75,19 @@ export function createSubmissionRoutes({ poolProvider } = {}) {
     requireAuthentication,
     requirePermission("inquiries"),
     controller.downloadInquiryPhoto,
+  );
+  router.get(
+    "/inquiries/:id/replies",
+    requireAuthentication,
+    requirePermission("inquiries"),
+    replyController.list,
+  );
+  router.post(
+    "/inquiries/:id/replies",
+    requireAuthentication,
+    requirePermission("inquiries"),
+    express.json({ limit: "16kb" }),
+    replyController.send,
   );
 
   return router;

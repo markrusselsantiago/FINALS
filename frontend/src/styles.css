@@ -635,6 +635,17 @@
   .app-shell .inquiry-history { margin: 0 0 1rem; white-space: pre-wrap; }
   .app-shell .inquiry-form { grid-template-columns: minmax(0, 1fr); }
   .app-shell .inquiry-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem; }
+  .app-shell .inquiry-replies { margin: 1.25rem 0; border-top: 1px solid hsl(var(--border)); padding-top: 1rem; }
+  .app-shell .inquiry-replies h3 { margin: 0 0 0.75rem; }
+  .app-shell .inquiry-reply-list { display: grid; gap: 0.75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+  .app-shell .inquiry-reply { border: 1px solid hsl(var(--border)); border-radius: 0.5rem; padding: 0.75rem; }
+  .app-shell .inquiry-reply p { margin: 0.5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .app-shell .inquiry-reply-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8rem; }
+  .app-shell .inquiry-reply-meta time { margin-left: auto; color: hsl(var(--muted-foreground)); }
+  .app-shell .inquiry-delivery-status { border-radius: 999px; padding: 0.1rem 0.5rem; background: var(--bg); }
+  .app-shell .inquiry-delivery-status.sent { color: hsl(var(--primary)); }
+  .app-shell .inquiry-delivery-status.failed { color: hsl(var(--destructive)); }
+  .app-shell .inquiry-reply-form { grid-template-columns: minmax(0, 1fr); }
   .app-shell .movement-search-group { display: flex; flex: 1 1 auto; min-width: 0; align-items: flex-end; gap: 0.5rem; }
   .app-shell .movement-search-group .fl.g.search-field { width: 15rem; flex: 1 1 15rem; }
   .app-shell .movement-search-group .btn { align-self: flex-end; flex: 0 0 auto; white-space: nowrap; }

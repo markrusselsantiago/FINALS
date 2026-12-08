@@ -53,10 +53,28 @@ export function apiGetState() {
   return request("/state");
 }
 
+export function apiGetInquiryReplies(id) {
+  return request(`/inquiries/${encodeURIComponent(id)}/replies`);
+}
+
+export function apiSendInquiryReply(id, message) {
+  return request(`/inquiries/${encodeURIComponent(id)}/replies`, {
+    method: "POST",
+    body: { message },
+  });
+}
+
 export function apiSaveState(data, expectedRevision) {
   return request("/state", {
     method: "PUT",
     body: { data, expectedRevision },
+  });
+}
+
+export function apiUpdateInquiry(id, { status, note, expectedRevision }) {
+  return request(`/state/inquiries/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: { status, note, expectedRevision },
   });
 }
 

@@ -528,6 +528,100 @@ export async function saveApplicationState(user, data, expectedRevision) {
   }
 }
 
+export async function updateInquiryRecord(user, inquiryId, { status, note, expectedRevision }, pool = getPool()) {
+  assert(hasPermission(user, "inquiries"), "You do not have permission to update customer inquiries.");
+  assert(/^\d+$/.test(String(inquiryId)), "Inquiry ID is invalid.");
+  const id = Number(inquiryId);
+  assert(Number.isSafeInteger(id) && id > 0, "Inquiry ID is invalid.");
+  assert(inquiryStatuses.has(status), "Inquiry status is invalid.");
+  assert(typeof note === "string" && note.length <= 1000, "Follow-up notes must be 1,000 characters or fewer.");
+  assert(Number.isSafeInteger(Number(expectedRevision)) && Number(expectedRevision) >= 0, "expectedRevision must be a non-negative integer.");
+
+  const cleanNote = note.trim();
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [migrationRows] = await connection.execute(
+      "SELECT setting_value FROM app_settings WHERE setting_key = 'idb_migration_v1' FOR UPDATE",
+    );
+    if (migrationRows[0]?.setting_value !== "complete") {
+      const error = new Error("Complete the browser data migration before changing inquiries.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const [revisionRows] = await connection.execute(
+      "SELECT setting_value FROM app_settings WHERE setting_key = 'state_revision' FOR UPDATE",
+    );
+    const currentRevision = Number(revisionRows[0]?.setting_value || 0);
+    if (!Number.isSafeInteger(currentRevision) || currentRevision < 0 || currentRevision === Number.MAX_SAFE_INTEGER) {
+      const error = new Error("The management system revision is not initialized.");
+      error.statusCode = 503;
+      throw error;
+    }
+    if (Number(expectedRevision) !== currentRevision) {
+      const error = new Error("The data changed in another session. Reload the page before saving again.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const [inquiryRows] = await connection.execute(
+      "SELECT notes FROM customer_inquiries WHERE id = ? FOR UPDATE",
+      [id],
+    );
+    if (!inquiryRows[0]) {
+      const error = new Error("Inquiry not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const senderName = text(user.name, "User name", 100);
+    const notes = cleanNote
+      ? `${inquiryRows[0].notes ? `${inquiryRows[0].notes}\n` : ""}[${new Date().toLocaleString("sv-SE")} - ${senderName}] ${cleanNote}`
+      : inquiryRows[0].notes || "";
+    const [updatedRows] = await connection.execute(
+      `UPDATE customer_inquiries
+       SET status = ?, notes = ?, updated_at = CURRENT_TIMESTAMP, updated_by_user_id = ?
+       WHERE id = ?
+       RETURNING status, notes, updated_at`,
+      [status, notes, user.id, id],
+    );
+    if (!updatedRows[0]) throw new Error("The inquiry update did not return a saved record.");
+
+    await connection.execute(
+      `INSERT INTO activity_logs (created_by_user_id, user_name, action, detail)
+       VALUES (?, ?, 'INQUIRY_UPDATE', ?)`,
+      [user.id, senderName, `#${id} -> ${status}`],
+    );
+    const revision = currentRevision + 1;
+    await connection.execute(
+      `INSERT INTO app_settings (setting_key, setting_value)
+       VALUES ('state_revision', ?)
+       ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value`,
+      [String(revision)],
+    );
+    await connection.commit();
+    transactionStarted = false;
+
+    return {
+      revision,
+      inquiry: {
+        status: updatedRows[0].status,
+        notes: updatedRows[0].notes,
+        updatedAt: updatedRows[0].updated_at,
+      },
+    };
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 const migrationTables = {
   emps: "employees",
   users: "app_users",
