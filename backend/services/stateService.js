@@ -347,24 +347,39 @@ async function syncAttendance(connection, rows, user) {
   for (const record of rows) {
     await connection.execute(
       `INSERT INTO attendance_records
-       (id, employee_id, attendance_date, status, deduction, created_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?)
+       (employee_id, attendance_date, status, deduction, created_by_user_id)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (employee_id, attendance_date) DO UPDATE SET status=EXCLUDED.status,
        deduction=EXCLUDED.deduction, created_by_user_id=EXCLUDED.created_by_user_id,
        updated_at=CURRENT_TIMESTAMP`,
-      [record.id, record.employee_id, record.date, record.status, amount(record.deduction ?? 0, "Attendance deduction"), user.id],
+      [record.employee_id, record.date, record.status, amount(record.deduction ?? 0, "Attendance deduction"), user.id],
     );
   }
-  await deleteMissing(connection, "attendance_records", rows);
+  const [existing] = await connection.query(
+    "SELECT id, employee_id, attendance_date FROM attendance_records",
+  );
+  const keptKeys = new Set(rows.map((record) =>
+    `${Number(record.employee_id)}|${String(record.date)}`,
+  ));
+  const staleIds = existing
+    .filter((record) => !keptKeys.has(`${Number(record.employee_id)}|${String(record.attendance_date).slice(0, 10)}`))
+    .map((record) => Number(record.id));
+  if (staleIds.length) {
+    await connection.execute(
+      `DELETE FROM attendance_records WHERE id IN (${placeholders(staleIds.length)})`,
+      staleIds,
+    );
+  }
 }
 
 async function syncPayroll(connection, runs, payments, user) {
+  const runIdBySource = new Map();
   for (const run of runs) {
     await connection.execute(
       `INSERT INTO payroll_runs
-       (id, employee_id, period, pay_type, rate, days_worked, attendance_days, present_days,
+       (employee_id, period, pay_type, rate, days_worked, attendance_days, present_days,
         half_days, basic_pay, overtime, allowances, deductions, attendance_deductions, net_pay, created_by_user_id)
-       VALUES (?, ?, ?, 'daily', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, 'daily', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (employee_id, period) DO UPDATE SET rate=EXCLUDED.rate,
        days_worked=EXCLUDED.days_worked, attendance_days=EXCLUDED.attendance_days,
        present_days=EXCLUDED.present_days, half_days=EXCLUDED.half_days,
@@ -372,22 +387,29 @@ async function syncPayroll(connection, runs, payments, user) {
        deductions=EXCLUDED.deductions, attendance_deductions=EXCLUDED.attendance_deductions,
        net_pay=EXCLUDED.net_pay,
        updated_at=CURRENT_TIMESTAMP`,
-      [run.id, run.employee_id, run.period, number(run.rate), number(run.days_worked),
+      [run.employee_id, run.period, number(run.rate), number(run.days_worked),
         number(run.attendance_days), number(run.present_days), number(run.half_days),
         amount(run.basic_pay ?? 0, "Basic pay"), amount(run.overtime ?? 0, "Overtime"),
         amount(run.allowances ?? 0, "Allowances"), amount(run.deductions ?? 0, "Deductions"),
         amount(run.attendance_deductions ?? 0, "Attendance deductions"),
         amount(run.net_pay ?? 0, "Net pay"), user.id],
     );
+    const [savedRuns] = await connection.query(
+      "SELECT id FROM payroll_runs WHERE employee_id = ? AND period = ?",
+      [run.employee_id, run.period],
+    );
+    if (!savedRuns[0]) throw new Error(`The payroll run ${run.period} could not be saved.`);
+    runIdBySource.set(Number(run.id), Number(savedRuns[0].id));
   }
 
+  await connection.execute("DELETE FROM payroll_payments");
   for (const payment of payments) {
+    const runId = runIdBySource.get(Number(payment.run_id));
+    if (!runId) throw new Error("The payroll payment references an unknown payroll run.");
     await connection.execute(
-      `INSERT INTO payroll_payments (id, payroll_run_id, amount, paid_on, note, created_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT (id) DO UPDATE SET amount=EXCLUDED.amount, paid_on=EXCLUDED.paid_on,
-      note=EXCLUDED.note, created_by_user_id=EXCLUDED.created_by_user_id`,
-      [payment.id, payment.run_id, amount(payment.amount, "Payment amount", Number.EPSILON),
+      `INSERT INTO payroll_payments (payroll_run_id, amount, paid_on, note, created_by_user_id)
+       VALUES (?, ?, ?, ?, ?)`,
+      [runId, amount(payment.amount, "Payment amount", Number.EPSILON),
         payment.paid_on, payment.note || "", user.id],
     );
   }
@@ -397,10 +419,22 @@ async function syncPayroll(connection, runs, payments, user) {
   );
   const paidByRun = new Map(paymentsByRun.map((row) => [Number(row.payroll_run_id), Number(row.paid)]));
   for (const run of runs) {
-    assert((paidByRun.get(Number(run.id)) || 0) <= Number(run.net_pay), `Payments exceed payroll run ${run.id} net pay.`);
+    const savedRunId = runIdBySource.get(Number(run.id));
+    assert((paidByRun.get(savedRunId) || 0) <= Number(run.net_pay), `Payments exceed payroll run ${run.id} net pay.`);
   }
-  await deleteMissing(connection, "payroll_payments", payments);
-  await deleteMissing(connection, "payroll_runs", runs);
+  const [existingRuns] = await connection.query(
+    "SELECT id, employee_id, period FROM payroll_runs",
+  );
+  const keptRunKeys = new Set(runs.map((run) => `${Number(run.employee_id)}|${String(run.period)}`));
+  const staleRunIds = existingRuns
+    .filter((run) => !keptRunKeys.has(`${Number(run.employee_id)}|${String(run.period)}`))
+    .map((run) => Number(run.id));
+  if (staleRunIds.length) {
+    await connection.execute(
+      `DELETE FROM payroll_runs WHERE id IN (${placeholders(staleRunIds.length)})`,
+      staleRunIds,
+    );
+  }
 }
 
 async function syncActivities(connection, rows) {

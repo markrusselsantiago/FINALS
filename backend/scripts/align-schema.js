@@ -73,6 +73,28 @@ async function main() {
 
     await pool.query("ALTER TABLE inventory_items ALTER COLUMN description TYPE TEXT");
     console.log("Expanded inventory_items.description to TEXT.");
+
+    const identityTables = [
+      "employees",
+      "app_users",
+      "inventory_items",
+      "stock_movements",
+      "customer_inquiries",
+      "customer_inquiry_attachments",
+      "customer_inquiry_replies",
+      "attendance_records",
+      "payroll_runs",
+      "payroll_payments",
+      "activity_logs",
+    ];
+    for (const table of identityTables) {
+      await pool.query(
+        `SELECT setval(pg_get_serial_sequence('${table}', 'id'),
+          COALESCE((SELECT MAX(id) FROM ${table}), 1),
+          EXISTS (SELECT 1 FROM ${table}))`,
+      );
+    }
+    console.log("Reset identity sequences to the existing row IDs.");
   } catch (error) {
     console.error(`Schema alignment failed: ${error.message}`);
     process.exitCode = 1;
