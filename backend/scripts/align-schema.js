@@ -74,6 +74,37 @@ async function main() {
     await pool.query("ALTER TABLE inventory_items ALTER COLUMN description TYPE TEXT");
     console.log("Expanded inventory_items.description to TEXT.");
 
+    const [paymentTriggerRows] = await pool.query(
+      "SELECT to_regprocedure('private.check_payments_within_net()') IS NOT NULL AS trigger_function_exists",
+    );
+    if (paymentTriggerRows[0].trigger_function_exists) {
+      await pool.query(
+        `CREATE OR REPLACE FUNCTION private.check_payments_within_net()
+         RETURNS trigger
+         LANGUAGE plpgsql
+         SECURITY DEFINER
+         SET search_path TO ''
+         AS $function$
+         DECLARE rid bigint; paid numeric; net numeric;
+         BEGIN
+           rid := CASE
+             WHEN TG_TABLE_NAME = 'payroll_payments'
+               THEN (to_jsonb(NEW) ->> 'payroll_run_id')::bigint
+             ELSE (to_jsonb(NEW) ->> 'id')::bigint
+           END;
+           SELECT COALESCE(SUM(amount), 0) INTO paid
+             FROM public.payroll_payments WHERE payroll_run_id = rid;
+           SELECT net_pay INTO net FROM public.payroll_runs WHERE id = rid;
+           IF paid > COALESCE(net, 0) THEN
+             RAISE EXCEPTION 'Payments exceed payroll run net pay.' USING ERRCODE = '23514';
+           END IF;
+           RETURN NEW;
+         END
+         $function$`,
+      );
+      console.log("Fixed payroll payment validation trigger.");
+    }
+
     const identityTables = [
       "employees",
       "app_users",
