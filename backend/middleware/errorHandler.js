@@ -29,6 +29,28 @@ function postgresClientError(error) {
   return null;
 }
 
+// For unexpected database failures, say what is wrong and how to fix it. Only fixed text and the
+// five-character PostgreSQL error code are returned, never raw database messages. The full
+// error is always written to the server log.
+const databaseFailureHints = {
+  "42P01": "A database table is missing. Run postgresql-supabase.sql, then `npm run align:schema` in backend/.",
+  "42703": "A database column is missing. Run `npm run align:schema` in backend/ against this database.",
+  "42501": "The database user is not allowed to do this. Connect with the postgres owner role.",
+  "428C9": "A table id column does not accept explicit ids. Recreate it with postgresql-supabase.sql.",
+  "28P01": "The database rejected the API's password. Check SUPABASE_DB_URL.",
+  "28000": "The database rejected the API's login. Check SUPABASE_DB_URL.",
+  "57P01": "The database connection was interrupted. Please try again.",
+  "57P03": "The database is starting up. Please try again in a moment.",
+  "53300": "The database has too many connections. Please try again in a moment.",
+};
+
+function databaseFailureMessage(error) {
+  // pg's DatabaseError carries "severity"; Node system errors (EPIPE, EBUSY, ...) do not.
+  if (typeof error.code !== "string" || typeof error.severity !== "string") return null;
+  const hint = databaseFailureHints[error.code];
+  return hint ? `Database error ${error.code}. ${hint}` : `Internal server error (database error ${error.code}).`;
+}
+
 export function errorHandler(error, _request, response, next) {
   if (response.headersSent) return next(error);
 
@@ -45,6 +67,6 @@ export function errorHandler(error, _request, response, next) {
   if (!clientError && !unavailable) console.error(error);
 
   response.status(clientError ? status : unavailable ? 503 : 500).json({
-    error: clientError || unavailable ? error.message : "Internal server error.",
+    error: clientError || unavailable ? error.message : databaseFailureMessage(error) || "Internal server error.",
   });
 }
