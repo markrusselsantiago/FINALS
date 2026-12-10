@@ -54,6 +54,15 @@ app.use(express.json({ limit: "20mb" }));
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/state", stateRoutes);
+app.get("/", (_request, response) => {
+  response.json({
+    service: "glass-aluminum-api",
+    health: "/api/health",
+  });
+});
+app.get("/api", (_request, response) => {
+  response.redirect(307, "/api/health");
+});
 app.use(notFound);
 app.use(errorHandler);
 
