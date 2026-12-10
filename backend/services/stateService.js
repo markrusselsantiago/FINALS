@@ -404,21 +404,28 @@ async function syncPayroll(connection, runs, payments, user) {
 }
 
 async function syncActivities(connection, rows) {
-  const [latest] = await connection.query(
-    "SELECT user_name, action, detail, created_at FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT 300",
+  // Validate first, then insert only entries that are not already stored. The comparison is done
+  // by PostgreSQL on real timestamps. (It used to compare String(Date) from the database with the
+  // ISO text the app sends back, which never matched, so every save re-inserted the latest 300
+  // log entries as duplicates.)
+  const entries = rows.map((activity) => ({
+    user: text(activity.user || "System", "Activity user", 100),
+    action: text(activity.action, "Activity action", 80),
+    detail: text(activity.detail || "", "Activity detail", 500, false),
+    at: activity.at,
+  }));
+  if (!entries.length) return;
+  await connection.execute(
+    `INSERT INTO activity_logs (user_name, action, detail, created_at)
+     SELECT v.user_name, v.action, v.detail, v.at
+     FROM unnest(?::text[], ?::text[], ?::text[], ?::timestamptz[]) AS v(user_name, action, detail, at)
+     WHERE NOT EXISTS (
+       SELECT 1 FROM activity_logs a
+       WHERE a.user_name = v.user_name AND a.action = v.action
+         AND a.detail = v.detail AND a.created_at = v.at
+     )`,
+    [entries.map((e) => e.user), entries.map((e) => e.action), entries.map((e) => e.detail), entries.map((e) => e.at)],
   );
-  const existing = new Set(latest.map((row) =>
-    JSON.stringify([row.user_name, row.action, row.detail, String(row.created_at)]),
-  ));
-  for (const activity of rows) {
-    const signature = JSON.stringify([activity.user, activity.action, activity.detail, activity.at]);
-    if (existing.has(signature)) continue;
-    await connection.execute(
-      "INSERT INTO activity_logs (user_name, action, detail, created_at) VALUES (?, ?, ?, ?)",
-      [text(activity.user || "System", "Activity user", 100), text(activity.action, "Activity action", 80),
-        text(activity.detail || "", "Activity detail", 500, false), activity.at],
-    );
-  }
 }
 
 export async function saveApplicationState(user, data, expectedRevision) {
