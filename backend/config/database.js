@@ -50,6 +50,13 @@ export function getPool() {
         max: 10,
       });
 
+  // Supabase (and its pooler) closes idle connections. pg re-emits that as an "error" event on
+  // the pool; with no listener Node treats it as an uncaught exception and the whole API exits.
+  // Log it and carry on: the pool discards the dead client and opens a fresh one on demand.
+  pool.on("error", (error) => {
+    console.error("Idle PostgreSQL client error (connection will be replaced):", error.message);
+  });
+
   const nativeQuery = pool.query.bind(pool);
   pool.query = async (sql, params) => {
     const result = await nativeQuery(convertPlaceholders(sql), params);
@@ -61,7 +68,17 @@ export function getPool() {
   };
   pool.getConnection = async () => {
     const client = await pool.connect();
-    return wrapConnection(client);
+    // A connection checked out for a transaction can also be dropped mid-use. Without a
+    // listener that is fatal too; the failing query still rejects and is handled by the caller.
+    const onClientError = (error) => console.error("PostgreSQL client error during transaction:", error.message);
+    client.on("error", onClientError);
+    const wrapped = wrapConnection(client);
+    const release = wrapped.release;
+    wrapped.release = (...args) => {
+      client.off("error", onClientError);
+      return release(...args);
+    };
+    return wrapped;
   };
 
   return pool;
