@@ -37,8 +37,8 @@ export function apiGetCurrentUser() {
   return request("/auth/me");
 }
 
-export function apiLogout() {
-  return request("/auth/logout", { method: "POST" });
+export function apiLogout({ recordActivity = true } = {}) {
+  return request("/auth/logout", { method: "POST", body: { recordActivity } });
 }
 
 export function apiGetMigrationStatus() {

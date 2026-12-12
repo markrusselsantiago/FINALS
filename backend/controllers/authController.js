@@ -89,7 +89,7 @@ export async function currentUser(request, response) {
 
 export async function logout(request, response, next) {
   try {
-    if (request.user) {
+    if (request.user && request.body?.recordActivity !== false) {
       await getPool().execute(
         `INSERT INTO activity_logs (created_by_user_id, user_name, action, detail)
          SELECT $1, $2, 'LOGOUT', ''

@@ -12,6 +12,7 @@ import {
   applyTheme,
   can,
   canAccessSystem,
+  clearTabSession,
   getCachedDB,
   getStoredTheme,
   loadDB,
@@ -315,6 +316,7 @@ export default function Inquiries() {
         saveDB(nextDatabase),
         ...(apiConfigured ? [apiLogout()] : []),
       ]);
+      clearTabSession();
       setDatabase(nextDatabase);
       window.location.replace("#/login");
     } catch (error) {

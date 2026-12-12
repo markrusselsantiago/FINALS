@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { apiConfigured, apiGetMigrationStatus, apiGetState, apiImportLegacyState, apiLogin, apiLogout } from "./api.js";
-import { CO, SESSION_MS, applyTheme, can, canAccessSystem, consumeLoginDatabaseHandoff, download, getCachedDB, getStoredTheme, hash, loadDB, loadLocalDB, saveDB, sessionUser, withLog } from "./core.js";
+import { CO, SESSION_MS, applyTheme, can, canAccessSystem, clearTabSession, consumeLoginDatabaseHandoff, download, getCachedDB, getStoredTheme, hash, loadDB, loadLocalDB, markTabSession, saveDB, sessionUser, withLog } from "./core.js";
 import { BusyButton, LoadingSpinner, Logo, useConfirm } from "./ui.jsx";
 import { toast } from "./toast.jsx";
 
@@ -223,6 +223,7 @@ function LoginForm({ onAuthenticated }) {
           return;
         }
         const db = await loadDB({ user, migration: status, state });
+        markTabSession(db);
         applyTheme(getStoredTheme());
         if (onAuthenticated) onAuthenticated(db);
         else window.location.hash = "#/dashboard";
@@ -242,6 +243,7 @@ function LoginForm({ onAuthenticated }) {
         "Password sign-in",
       );
       await saveDB(authenticatedDatabase);
+      markTabSession(authenticatedDatabase);
       if (onAuthenticated) onAuthenticated(authenticatedDatabase);
       else window.location.hash = "#/dashboard";
     } catch (error) {
@@ -258,6 +260,7 @@ function LoginForm({ onAuthenticated }) {
     try {
       await apiImportLegacyState(migration.localData);
       const db = await loadDB({ user: migration.user, migration: { complete: true } });
+      markTabSession(db);
       applyTheme(getStoredTheme());
       if (onAuthenticated) onAuthenticated(db);
       else window.location.hash = "#/dashboard";
@@ -272,6 +275,7 @@ function LoginForm({ onAuthenticated }) {
     setMigrationAccountBusy(true);
     try {
       await apiLogout();
+      clearTabSession();
       setMigration(null);
       setBackupSaved(false);
       setMigrationError("");
@@ -429,7 +433,7 @@ export function Sidebar({
 }) {
   const link = (k) => {
     const page = PAGES[k];
-    if (!page || (user ? !can(user, page.perm) : !loading)) return null;
+    if (!page || !user || !can(user, page.perm)) return null;
     const Icon = pageIcons[page.href];
     return (
       <a
@@ -474,17 +478,23 @@ export function Sidebar({
           </button>
         </div>
         <nav aria-label="Main navigation">
-          <div className="nl">Main Menu</div>
-          {link("dash")}
-          {["inv", "tx", "inq", "rep"].map(link)}
-          {(!user && loading || user && can(user, "owner")) && (
+          {user ? (
             <>
-              <div className="nl">Management</div>
-              {link("staff")}
-              {link("pay")}
-              {link("activity")}
+              <div className="nl">Main Menu</div>
+              {link("dash")}
+              {["inv", "tx", "inq", "rep"].map(link)}
+              {can(user, "owner") && (
+                <>
+                  <div className="nl">Management</div>
+                  {link("staff")}
+                  {link("pay")}
+                  {link("activity")}
+                </>
+              )}
             </>
-          )}
+          ) : loading ? (
+            <div className="nl" role="status">Loading menu…</div>
+          ) : null}
         </nav>
         <div className="who">
           <b className="who-name">{user?.name || "Loading account…"}</b>
@@ -590,9 +600,11 @@ export function createModulePage(pageKey, Content) {
           const next = withLog(db, user, "LOGOUT");
           const loggedOut = { ...next, session: null };
           await Promise.all([apiLogout(), saveDB(loggedOut)]);
+          clearTabSession();
           setDb(loggedOut);
         } else {
           await commit({ ...withLog(db, user, "LOGOUT"), session: null });
+          clearTabSession();
         }
       } catch (error) {
         toast(`Could not save your changes: ${error.message}`, "error");

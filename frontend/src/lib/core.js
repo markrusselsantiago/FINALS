@@ -160,6 +160,7 @@ function createEmptyDatabase() {
 const IDB_NAME = "nicks-glass-aluminum-local";
 const IDB_STORE = "app-state";
 const IDB_RECORD_KEY = "current";
+const TAB_SESSION_KEY = "gai-tab-session-v1";
 const GLASS_THICKNESS_UNIT_VERSION = 1;
 let databasePromise = null;
 let apiRevision = null;
@@ -396,6 +397,49 @@ async function saveLocalDB(db) {
   const completed = transactionCompletion(transaction);
   transaction.objectStore(IDB_STORE).put(db, IDB_RECORD_KEY);
   await completed;
+}
+
+export async function clearPersistedSession() {
+  apiRevision = null;
+  loginDatabaseHandoff = false;
+  const db = await loadLocalDB();
+  const cleared = { ...db, session: null };
+  if (db.session != null) await saveLocalDB(cleared);
+  cachedDatabase = cleared;
+  return cleared;
+}
+
+export function hasTabSession() {
+  try {
+    const expiresAt = Number(sessionStorage.getItem(TAB_SESSION_KEY));
+    if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) {
+      sessionStorage.removeItem(TAB_SESSION_KEY);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    throw new Error(`Could not read the tab session: ${error.message}`);
+  }
+}
+
+export function markTabSession(db) {
+  const expiresAt = Number(db?.session?.exp);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) {
+    throw new Error("Could not establish a tab session because the login session is invalid.");
+  }
+  try {
+    sessionStorage.setItem(TAB_SESSION_KEY, String(expiresAt));
+  } catch (error) {
+    throw new Error(`Could not save the tab session: ${error.message}`);
+  }
+}
+
+export function clearTabSession() {
+  try {
+    sessionStorage.removeItem(TAB_SESSION_KEY);
+  } catch (error) {
+    throw new Error(`Could not clear the tab session: ${error.message}`);
+  }
 }
 
 async function persistDB(db) {

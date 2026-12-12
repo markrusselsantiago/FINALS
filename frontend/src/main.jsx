@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import "./styles.css";
+import { apiConfigured, apiLogout } from "./lib/api.js";
+import { clearPersistedSession, clearTabSession, hasTabSession } from "./lib/core.js";
 import { Toaster } from "./lib/toast.jsx";
 import { LoginPage, createModulePage } from "./lib/shell.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -31,7 +33,9 @@ function getRoute() {
 }
 
 function App() {
-  const [, setRoute] = useState(getRoute());
+  const [route, setRoute] = useState(getRoute());
+  const [authReady, setAuthReady] = useState(false);
+  const [startupError, setStartupError] = useState("");
 
   useEffect(() => {
     const update = () => setRoute(getRoute());
@@ -39,7 +43,52 @@ function App() {
     return () => window.removeEventListener("hashchange", update);
   }, []);
 
-  const Page = pages[getRoute()] ?? pages["/"];
+  useEffect(() => {
+    let cancelled = false;
+    async function resetSession() {
+      try {
+        if (hasTabSession()) {
+          if (!cancelled) setAuthReady(true);
+          return;
+        }
+        clearTabSession();
+        await clearPersistedSession();
+        if (apiConfigured) await apiLogout({ recordActivity: false });
+        if (cancelled) return;
+        if (getRoute() !== "/login") window.location.hash = "#/login";
+        setRoute("/login");
+        setAuthReady(true);
+      } catch (error) {
+        if (!cancelled) setStartupError(error.message);
+      }
+    }
+    resetSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!authReady) {
+    return (
+      <div className="app-shell">
+        <div className="lw min-h-screen">
+          {startupError ? (
+            <main className="card" role="alert">
+              <h2>Could not prepare sign-in</h2>
+              <p>{startupError}</p>
+              <button className="btn" onClick={() => window.location.reload()} type="button">
+                Retry
+              </button>
+            </main>
+          ) : (
+            <p role="status">Preparing sign-in…</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const Page = pages[route] ?? pages["/"];
   return <Page />;
 }
 const container = document.getElementById("app") ?? document.getElementById("root");

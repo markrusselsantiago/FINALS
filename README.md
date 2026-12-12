@@ -40,6 +40,7 @@ To build or preview the frontend, run these from the repository root:
 ## Local data
 - The app stores data in IndexedDB in the current browser and site origin; it does not sync between devices.
 - Light/dark mode is a frontend preference stored in browser localStorage, not in the application database.
+- Sign-in is scoped to the current tab: refreshing keeps the session, while opening the app in a new tab requires signing in again.
 - A new database starts empty except for the built-in Owner account. The old localStorage app data is removed on first initialization.
 - `localhost` and the GitHub Pages site use separate browser databases.
 
