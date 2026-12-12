@@ -462,8 +462,15 @@ async function syncActivities(connection, rows) {
   );
 }
 
-export async function saveApplicationState(user, data, expectedRevision) {
+export async function saveApplicationState(user, data, expectedRevision, changedSections) {
   validateData(data, user);
+  const sectionNames = ["items", "tx", "emps", "users", "inq", "attendance", "runs", "pays", "act", "theme"];
+  const changed = Array.isArray(changedSections) ? new Set(changedSections) : null;
+  assert(
+    !changed || [...changed].every((section) => sectionNames.includes(section)),
+    "Changed data sections are invalid.",
+  );
+  const sectionChanged = (section) => !changed || changed.has(section);
   const pool = getPool();
   const connection = await pool.getConnection();
   const owner = user.role === "owner";
@@ -491,12 +498,19 @@ export async function saveApplicationState(user, data, expectedRevision) {
       throw error;
     }
 
-    if (owner) await syncEmployees(connection, data.emps);
-    if (owner) await syncUsers(connection, data.users);
-    if (owner || canInventory || canTransactions) {
+    if (owner && sectionChanged("emps")) await syncEmployees(connection, data.emps);
+    if (owner && sectionChanged("users")) await syncUsers(connection, data.users);
+    const itemsChanged = sectionChanged("items");
+    const movementsChanged = sectionChanged("tx");
+    if (
+      (owner || canInventory || canTransactions) &&
+      (itemsChanged || movementsChanged)
+    ) {
       const [oldItems] = await connection.query("SELECT id, quantity, is_archived FROM inventory_items");
       const oldItemMap = new Map(oldItems.map((item) => [Number(item.id), item]));
-      const knownMovementIds = await findExistingMovementIds(connection, data.tx);
+      const knownMovementIds = movementsChanged
+        ? await findExistingMovementIds(connection, data.tx)
+        : new Set();
       if (!owner && !canTransactions) {
         validateMovements(
           data.tx.filter((movement) => !knownMovementIds.has(Number(movement.id))),
@@ -510,50 +524,62 @@ export async function saveApplicationState(user, data, expectedRevision) {
         const delta = Number(movement.quantity) * (movement.type === "in" ? 1 : -1);
         newMovementsByItem.set(key, (newMovementsByItem.get(key) || 0) + delta);
       }
-      for (const item of data.items) {
-        const previous = oldItemMap.get(Number(item.id));
-        if (previous) {
-          const change = Number(item.quantity) - Number(previous.quantity);
-          const represented = newMovementsByItem.get(Number(item.id)) || 0;
-          assert(Math.abs(change - represented) < 0.0001, `Item ${item.code} quantity change must match its stock movements.`);
-          assert(Number(item.quantity) >= 0, `Item ${item.code} cannot have negative stock.`);
-        } else {
-          const represented = newMovementsByItem.get(Number(item.id)) || 0;
-          assert(Math.abs(Number(item.quantity) - represented) < 0.0001, `New item ${item.code} opening quantity must match its opening movement.`);
+      if (itemsChanged && (!movementsChanged || data.tx.length > 0)) {
+        for (const item of data.items) {
+          const previous = oldItemMap.get(Number(item.id));
+          if (previous) {
+            const change = Number(item.quantity) - Number(previous.quantity);
+            const represented = newMovementsByItem.get(Number(item.id)) || 0;
+            assert(Math.abs(change - represented) < 0.0001, `Item ${item.code} quantity change must match its stock movements.`);
+            assert(Number(item.quantity) >= 0, `Item ${item.code} cannot have negative stock.`);
+          } else {
+            const represented = newMovementsByItem.get(Number(item.id)) || 0;
+            assert(Math.abs(Number(item.quantity) - represented) < 0.0001, `New item ${item.code} opening quantity must match its opening movement.`);
+          }
         }
       }
-      const nextItemIds = new Set(data.items.map((item) => Number(item.id)));
-      for (const oldItem of oldItems) {
-        if (!nextItemIds.has(Number(oldItem.id))) {
-          assert(Number(oldItem.is_archived) === 1, "Only archived inventory items can be deleted.");
+      if (itemsChanged) {
+        const nextItemIds = new Set(data.items.map((item) => Number(item.id)));
+        for (const oldItem of oldItems) {
+          if (!nextItemIds.has(Number(oldItem.id))) {
+            assert(Number(oldItem.is_archived) === 1, "Only archived inventory items can be deleted.");
+          }
         }
       }
 
-      await syncItems(connection, data.items);
-      await syncMovements(
-        connection,
-        data.tx,
-        data.items,
-        user,
-        owner || canTransactions,
-        knownMovementIds,
-        data.txSnapshots || [],
-      );
-      await syncItemQuantities(connection, data.items);
-      await deleteMissing(connection, "inventory_items", data.items);
+      if (itemsChanged) await syncItems(connection, data.items);
+      if (movementsChanged) {
+        await syncMovements(
+          connection,
+          data.tx,
+          data.items,
+          user,
+          owner || canTransactions,
+          knownMovementIds,
+          data.txSnapshots || [],
+        );
+      }
+      if (itemsChanged) {
+        await syncItemQuantities(connection, data.items);
+        await deleteMissing(connection, "inventory_items", data.items);
+      }
     }
-    if (owner || canInquiries) await syncInquiries(connection, data.inq, user);
+    if ((owner || canInquiries) && sectionChanged("inq")) await syncInquiries(connection, data.inq, user);
     if (owner) {
-      await syncAttendance(connection, data.attendance, user);
-      await syncPayroll(connection, data.runs, data.pays, user);
-      await syncActivities(connection, data.act || []);
-    } else if (data.act?.length) {
+      if (sectionChanged("attendance")) await syncAttendance(connection, data.attendance, user);
+      if (sectionChanged("runs") || sectionChanged("pays")) {
+        await syncPayroll(connection, data.runs, data.pays, user);
+      }
+      if (sectionChanged("act")) await syncActivities(connection, data.act || []);
+    } else if (sectionChanged("act") && data.act?.length) {
       await syncActivities(connection, data.act.slice(0, 5));
     }
-    await connection.execute(
-      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
-      [data.theme === "dark" ? "dark" : "light"],
-    );
+    if (sectionChanged("theme")) {
+      await connection.execute(
+        "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
+        [data.theme === "dark" ? "dark" : "light"],
+      );
+    }
     const nextRevision = currentRevision + 1;
     await connection.execute(
       "INSERT INTO app_settings (setting_key, setting_value) VALUES ('state_revision', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",

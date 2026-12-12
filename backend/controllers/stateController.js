@@ -16,12 +16,17 @@ export async function getState(request, response, next) {
 
 export async function putState(request, response, next) {
   try {
-    const { data, expectedRevision } = request.body || {};
+    const { data, expectedRevision, changedSections } = request.body || {};
     if (!Number.isSafeInteger(Number(expectedRevision)) || Number(expectedRevision) < 0) {
       return response.status(400).json({ error: "expectedRevision must be a non-negative integer." });
     }
 
-    const revision = await saveApplicationState(request.user, data, Number(expectedRevision));
+    const revision = await saveApplicationState(
+      request.user,
+      data,
+      Number(expectedRevision),
+      changedSections,
+    );
     response.status(200).json({ revision });
   } catch (error) {
     next(error);

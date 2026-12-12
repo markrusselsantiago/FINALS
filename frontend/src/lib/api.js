@@ -64,10 +64,10 @@ export function apiSendInquiryReply(id, message) {
   });
 }
 
-export function apiSaveState(data, expectedRevision) {
+export function apiSaveState(data, expectedRevision, changedSections) {
   return request("/state", {
     method: "PUT",
-    body: { data, expectedRevision },
+    body: { data, expectedRevision, changedSections },
   });
 }
 

@@ -510,7 +510,6 @@ export default function Payroll({ db, user, commit, ask }) {
                   <button
                     type="button"
                     className="attendance-employee-link"
-                    style={{ color: "#000" }}
                     onClick={() => setAttendanceEmployee(db.emps.find((employee) => employee.id === r.employee_id))}
                   >
                     {employeeDisplayName(r)}

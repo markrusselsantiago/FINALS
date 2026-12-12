@@ -18,6 +18,8 @@
   input, textarea { text-transform: none; }
   input::placeholder, textarea::placeholder { text-transform: capitalize; }
   :root {
+    --bg: #f5f7fa; --sf: #fff; --tx: #1b2430; --mu: #667085; --bd: #e1e6ee;
+    --pr: #0e6ba8; --ok: #1a8f5a; --wn: #c77700; --dg: #c0392b; --sh: 0 2px 10px #0001;
     --background: 210 20% 98%; --foreground: 215 28% 17%;
     --card: 0 0% 100%; --card-foreground: 215 28% 17%;
     --popover: 0 0% 100%; --popover-foreground: 215 28% 17%;
@@ -89,13 +91,18 @@
   .app-shell .side nav a { display: flex; align-items: center; gap: 0.75rem; min-height: 42px; margin: 0.125rem 0; border: 1px solid transparent; border-radius: 0.625rem; padding: 0.5rem 0.625rem; color: #cfe3f5; font-size: 0.875rem; font-weight: 500; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
   .app-shell .side nav a[aria-current] { border-color: rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.12); color: #fff; }
   .app-shell .side nav a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
-  .app-shell .side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .app-shell .side-head {
+    position: sticky; top: -1.125rem; z-index: 2; display: flex; align-items: center;
+    justify-content: space-between; gap: 0.5rem; margin-top: -1.125rem; padding-top: 1.125rem;
+    background: #10283d;
+  }
   .app-shell .who { margin-top: auto; display: grid; gap: 0.25rem; font-size: 0.875rem; }
   .app-shell .top { position: sticky; top: 0; z-index: 10; display: flex; min-height: 60px; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--bd); background: var(--sf); padding: 0.5rem 1.5rem; box-shadow: 0 2px 8px rgb(16 40 61 / 0.035); }
   .app-shell .content { padding: 1.5rem; }
   .app-shell .sp { flex: 1 1 0%; }
   .app-shell .sidebar-backdrop { display: none; }
   .app-shell .loading-page-status { display: grid; min-height: 10rem; gap: 1.25rem; }
+  .app-shell .loading-side { color: #fff; }
   .app-shell .data-loading-skeleton { display: grid; min-width: 0; gap: 1rem; }
   .app-shell .data-skeleton-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
   .app-shell .data-skeleton-shape {
@@ -299,7 +306,7 @@
     .app-shell .dashboard-panel,
     .app-shell .report-panel { padding: 1rem; }
   }
-  .app-shell .attendance-panel .sc.i b { color: #000 !important; }
+  .app-shell .attendance-panel .sc.i b { color: var(--tx) !important; }
   .app-shell .attendance-panel { margin-bottom: 1rem; }
   .app-shell .attendance-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
   .app-shell .attendance-heading h2 { margin-top: 0; }
@@ -367,12 +374,12 @@
   .app-shell .pay-dialog-summary p { margin: 0.25rem 0; }
   .app-shell .attendance-employee-link {
     display: flex; width: 100%; flex-direction: column; align-items: flex-start;
-    border: 0; background: transparent; padding: 0; color: #000; font: inherit;
+    border: 0; background: transparent; padding: 0; color: var(--tx); font: inherit;
     font-weight: 600; text-align: left; cursor: pointer;
   }
   .app-shell .attendance-employee-link,
   .app-shell .attendance-employee-link .mu,
-  .app-shell table.payroll-table .attendance-employee-link { color: #000 !important; }
+  .app-shell table.payroll-table .attendance-employee-link { color: var(--tx) !important; }
   .app-shell .attendance-employee-link:hover { text-decoration: underline; }
   .app-shell .attendance-employee-link:focus-visible { outline: 2px solid var(--pr); outline-offset: 2px; }
   .app-shell dialog.attendance-history-dialog { width: min(720px, 94vw); }
@@ -503,8 +510,7 @@
   .app-shell table.employee-table tbody tr { cursor: pointer; }
   .app-shell table.employee-table tbody tr:hover { background: color-mix(in srgb, var(--pr) 7%, var(--sf)); }
   .app-shell table.employee-table tbody tr:focus-visible { outline: 2px solid var(--pr); outline-offset: -2px; }
-  .app-shell .employee-row-name { color: #000; }
-  :root[data-t="dark"] .app-shell .employee-row-name { color: var(--tx); }
+  .app-shell .employee-row-name { color: var(--tx); }
   .app-shell table.activity-log-table th:nth-child(1) { width: 22%; }
   .app-shell table.activity-log-table th:nth-child(2) { width: 12%; }
   .app-shell table.activity-log-table th:nth-child(3) { width: 23%; }
@@ -513,8 +519,7 @@
   .app-shell table.activity-log-table tbody tr:hover { background: color-mix(in srgb, var(--pr) 7%, var(--sf)); }
   .app-shell table.activity-log-table tbody tr:focus-visible { outline: 2px solid var(--pr); outline-offset: -2px; }
   .app-shell table.activity-log-table td:nth-child(4) { line-height: 1.4; }
-  .app-shell .activity-detail-summary { color: #000; }
-  :root[data-t="dark"] .app-shell .activity-detail-summary { color: var(--tx); }
+  .app-shell .activity-detail-summary { color: var(--tx); }
   .app-shell dialog.activity-detail-dialog { width: min(640px, 94vw); max-height: 85vh; overflow-y: auto; }
   .app-shell .activity-detail-dialog h2 { margin-top: 0; }
   .app-shell .activity-detail-content {
@@ -767,6 +772,7 @@
   .app-shell .btn.sm { min-height: 32px; padding: 0.25rem 0.625rem !important; font-size: 0.8125rem !important; }
   .app-shell .top .menu-btn, .app-shell .side-head .sidebar-toggle-btn { display: none; padding: 0.375rem; }
   .app-shell .side .sidebar-toggle-btn { border-color: rgba(255, 255, 255, 0.25) !important; color: #fff !important; }
+  .app-shell .side .sidebar-toggle-btn:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 
   @media (min-width: 768px) {
     .app-shell .app { transition: grid-template-columns 150ms ease; }
@@ -845,6 +851,16 @@
     width: 100%; border-radius: 0.5rem; border: 1px solid var(--bd); background: var(--sf);
     min-height: 40px; padding: 0.5rem 0.625rem; font: inherit; color: var(--tx);
   }
+  .app-shell input[type="date"],
+  .app-shell input[type="datetime-local"],
+  .app-shell input[type="month"],
+  .app-shell input[type="time"],
+  .app-shell input[type="week"] { color-scheme: light; }
+  :root[data-t="dark"] .app-shell input[type="date"],
+  :root[data-t="dark"] .app-shell input[type="datetime-local"],
+  :root[data-t="dark"] .app-shell input[type="month"],
+  :root[data-t="dark"] .app-shell input[type="time"],
+  :root[data-t="dark"] .app-shell input[type="week"] { color-scheme: dark; }
   .app-shell input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--pr); }
   .app-shell input:focus, .app-shell select:focus, .app-shell textarea:focus { border-color: var(--pr); outline: 2px solid color-mix(in srgb, var(--pr) 22%, transparent); outline-offset: 1px; }
   .app-shell input:disabled, .app-shell select:disabled, .app-shell textarea:disabled { cursor: not-allowed; opacity: 0.65; }

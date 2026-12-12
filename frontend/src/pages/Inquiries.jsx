@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { ModuleHeading, ModuleLoadingState, Sidebar } from "../lib/shell.jsx";
 import { Badge, BusyButton, LoadingSpinner, Table } from "../lib/ui.jsx";
@@ -13,6 +13,7 @@ import {
   can,
   canAccessSystem,
   getCachedDB,
+  getStoredTheme,
   loadDB,
   saveDB,
   saveInquiryUpdate,
@@ -29,13 +30,21 @@ function statusStyle(status) {
 }
 
 export default function Inquiries() {
-  const [database, setDatabase] = useState(null);
+  const [initialDatabase] = useState(() => {
+    const cached = getCachedDB();
+    return cached && sessionUser(cached) ? cached : null;
+  });
+  const [database, setDatabase] = useState(initialDatabase);
   const [cachedUser] = useState(() => {
     const cached = getCachedDB();
     return cached ? sessionUser(cached) : null;
   });
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() =>
+    initialDatabase ? sessionUser(initialDatabase) : null,
+  );
+  const theme = database?.theme || getStoredTheme();
   const [initialError, setInitialError] = useState("");
+  const databaseSaveSequence = useRef(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [activeInquiry, setActiveInquiry] = useState(null);
@@ -119,9 +128,9 @@ export default function Inquiries() {
     };
   }, [activeInquiry?.id]);
 
-  useEffect(() => {
-    if (database) applyTheme(database.theme || "light");
-  }, [database?.theme]);
+  useLayoutEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const inquiries = database?.inq || [];
   const filteredInquiries = useMemo(() => {
@@ -139,28 +148,34 @@ export default function Inquiries() {
     });
   }, [inquiries, search, statusFilter]);
 
-  async function persist(nextDatabase) {
-    try {
-      await saveDB(nextDatabase);
-      setDatabase(nextDatabase);
-      setInitialError("");
-      return true;
-    } catch (error) {
-      setInitialError(`Could not save your changes: ${error.message}`);
-      return false;
-    }
+  function persist(nextDatabase) {
+    const previousDatabase = database;
+    const sequence = ++databaseSaveSequence.current;
+    setDatabase(nextDatabase);
+    saveDB(nextDatabase)
+      .then(() => {
+        if (sequence === databaseSaveSequence.current) setInitialError("");
+      })
+      .catch((error) => {
+        if (sequence === databaseSaveSequence.current) setDatabase(previousDatabase);
+        setToast(`Could not save your changes: ${error.message}`);
+      });
+    return true;
   }
 
-  async function persistInquiry(nextDatabase, inquiryId, changes) {
-    try {
-      const savedDatabase = await saveInquiryUpdate(nextDatabase, inquiryId, changes);
-      setDatabase(savedDatabase);
-      setInitialError("");
-      return true;
-    } catch (error) {
-      setInitialError(`Could not save your changes: ${error.message}`);
-      return false;
-    }
+  function persistInquiry(nextDatabase, inquiryId, changes) {
+    const previousDatabase = database;
+    const sequence = ++databaseSaveSequence.current;
+    setDatabase(nextDatabase);
+    saveInquiryUpdate(nextDatabase, inquiryId, changes)
+      .then((savedDatabase) => {
+        if (sequence === databaseSaveSequence.current) setDatabase(savedDatabase);
+      })
+      .catch((error) => {
+        if (sequence === databaseSaveSequence.current) setDatabase(previousDatabase);
+        setToast(`Could not save your changes: ${error.message}`);
+      });
+    return true;
   }
 
   async function updateTheme() {
@@ -298,12 +313,12 @@ export default function Inquiries() {
     };
     const nextDatabase = { ...loggedOutDatabase, session: null };
     try {
-      if (apiConfigured) {
-        await apiLogout();
-      }
-      if (await persist(nextDatabase)) {
-        window.location.replace("#/login");
-      }
+      await Promise.all([
+        saveDB(nextDatabase),
+        ...(apiConfigured ? [apiLogout()] : []),
+      ]);
+      setDatabase(nextDatabase);
+      window.location.replace("#/login");
     } catch (error) {
       setInitialError(`Could not sign out from the API: ${error.message}`);
     } finally {
@@ -328,6 +343,7 @@ export default function Inquiries() {
       <ModuleLoadingState
         pageKey="inq"
         user={cachedUser}
+        theme={theme}
         menuOpen={menuOpen}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}

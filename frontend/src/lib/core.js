@@ -166,6 +166,7 @@ let databasePromise = null;
 let apiRevision = null;
 let cachedDatabase = null;
 let loginDatabaseHandoff = false;
+let databaseSaveQueue = Promise.resolve();
 
 export function getCachedDB() {
   return cachedDatabase;
@@ -287,7 +288,7 @@ export async function loadLocalDB() {
   return db;
 }
 
-export async function loadDB({ user: initialUser, migration: initialMigration } = {}) {
+export async function loadDB({ user: initialUser, migration: initialMigration, state: initialState } = {}) {
   if (!apiConfigured) {
     cachedDatabase = await loadLocalDB();
     return cachedDatabase;
@@ -299,7 +300,7 @@ export async function loadDB({ user: initialUser, migration: initialMigration } 
       return cachedDatabase;
     }
 
-    const remote = await apiGetState();
+    const remote = initialState || (await apiGetState());
     if (typeof remote.migrationComplete !== "boolean") {
       throw new Error("The API state response is missing migration status. Restart the updated backend and try again.");
     }
@@ -391,7 +392,7 @@ async function saveLocalDB(db) {
   await completed;
 }
 
-export async function saveDB(db) {
+async function persistDB(db) {
   let stateToCache = db;
   if (apiConfigured && db.session?.uid) {
     if (!Number.isSafeInteger(apiRevision)) {
@@ -410,15 +411,26 @@ export async function saveDB(db) {
         movementSnapshots.push({ id: movement.id, item_snapshot: movement.item_snapshot });
       }
     }
+    const changedSections = [
+      "items", "tx", "emps", "users", "inq", "attendance", "runs", "pays", "act", "theme",
+    ].filter((section) => db[section] !== cachedDatabase?.[section]);
+    if (movementSnapshots.length && !changedSections.includes("tx")) changedSections.push("tx");
     const result = await apiSaveState(
       { ...db, tx: movements, txSnapshots: movementSnapshots },
       apiRevision,
+      changedSections,
     );
     apiRevision = result.revision;
     stateToCache = { ...db, revision: apiRevision };
   }
   await saveLocalDB(stateToCache);
   cachedDatabase = stateToCache;
+}
+
+export function saveDB(db) {
+  const pendingSave = databaseSaveQueue.catch(() => {}).then(() => persistDB(db));
+  databaseSaveQueue = pendingSave.catch(() => {});
+  return pendingSave;
 }
 
 export async function saveInquiryUpdate(db, inquiryId, { status, note }) {
@@ -531,15 +543,30 @@ const DARK = {
   "--bg": "#12171e", "--sf": "#1b222c", "--tx": "#e8edf3", "--mu": "#97a3b3", "--bd": "#2c3644",
   "--pr": "#4aa8e0", "--ok": "#1a8f5a", "--wn": "#c77700", "--dg": "#c0392b", "--sh": "0 0 0 transparent",
 };
+const THEME_KEY = "gai-theme";
 const LIGHT = {
   "--bg": "#f5f7fa", "--sf": "#fff", "--tx": "#1b2430", "--mu": "#667085", "--bd": "#e1e6ee",
   "--pr": "#0e6ba8", "--ok": "#1a8f5a", "--wn": "#c77700", "--dg": "#c0392b", "--sh": "0 2px 10px #0001",
 };
 
+export function getStoredTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
 export function applyTheme(theme) {
-  const colors = theme === "dark" ? DARK : LIGHT;
-  document.documentElement.dataset.t = theme;
+  const selectedTheme = theme === "dark" ? "dark" : "light";
+  const colors = selectedTheme === "dark" ? DARK : LIGHT;
+  document.documentElement.dataset.t = selectedTheme;
   Object.entries(colors).forEach(([name, value]) => document.documentElement.style.setProperty(name, value));
+  try {
+    localStorage.setItem(THEME_KEY, selectedTheme);
+  } catch {
+    // Theme styling still applies when browser storage is unavailable.
+  }
 }
 
 export function download(name, text, type) {

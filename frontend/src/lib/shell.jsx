@@ -18,8 +18,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { apiConfigured, apiGetMigrationStatus, apiImportLegacyState, apiLogin, apiLogout } from "./api.js";
-import { CO, SESSION_MS, applyTheme, can, canAccessSystem, consumeLoginDatabaseHandoff, download, getCachedDB, hash, loadDB, loadLocalDB, saveDB, sessionUser, withLog } from "./core.js";
+import { apiConfigured, apiGetMigrationStatus, apiGetState, apiImportLegacyState, apiLogin, apiLogout } from "./api.js";
+import { CO, SESSION_MS, applyTheme, can, canAccessSystem, consumeLoginDatabaseHandoff, download, getCachedDB, getStoredTheme, hash, loadDB, loadLocalDB, saveDB, sessionUser, withLog } from "./core.js";
 import { BusyButton, LoadingSpinner, Logo, useConfirm } from "./ui.jsx";
 import { toast } from "./toast.jsx";
 
@@ -78,6 +78,7 @@ export function ModuleHeading({ pageKey }) {
 export function ModuleLoadingState({
   pageKey,
   user,
+  theme = "light",
   menuOpen = false,
   collapsed = false,
   onToggleCollapsed,
@@ -88,32 +89,35 @@ export function ModuleLoadingState({
   return (
     <div className="app-shell">
       <div className={`app min-h-screen${collapsed ? " sidebar-collapsed" : ""}`}>
-        {user && (
-          <Sidebar
-            user={user}
-            pageKey={pageKey}
-            collapsed={collapsed}
-            menuOpen={menuOpen}
-            loading
-            onToggleCollapsed={onToggleCollapsed}
-            onNavigate={onNavigate}
-          />
-        )}
+        <Sidebar
+          user={user}
+          pageKey={pageKey}
+          collapsed={collapsed}
+          menuOpen={menuOpen}
+          loading
+          onToggleCollapsed={onToggleCollapsed}
+          onNavigate={onNavigate}
+        />
         <div className="main">
           <header className="top">
-            {user && (
-              <button
-                className="btn s sm menu-btn"
-                onClick={onToggleMenu}
-                aria-label={menuOpen ? "Close menu" : "Open menu"}
-                aria-expanded={menuOpen}
-                aria-controls="side"
-              >
-                {menuOpen ? <X aria-hidden="true" size={18} /> : <Menu aria-hidden="true" size={18} />}
-              </button>
-            )}
+            <button
+              className="btn s sm menu-btn"
+              onClick={onToggleMenu}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="side"
+            >
+              {menuOpen ? <X aria-hidden="true" size={18} /> : <Menu aria-hidden="true" size={18} />}
+            </button>
             <ModuleHeading pageKey={pageKey} />
             <span className="sp" />
+            <button className="btn s sm" type="button" disabled aria-label={theme === "dark" ? "Dark mode" : "Light mode"} title={theme === "dark" ? "Dark mode" : "Light mode"}>
+              {theme === "dark" ? (
+                <Sun aria-hidden="true" size={18} strokeWidth={1.8} />
+              ) : (
+                <Moon aria-hidden="true" size={18} strokeWidth={1.8} />
+              )}
+            </button>
           </header>
           <main className="content">
             <section
@@ -124,7 +128,7 @@ export function ModuleLoadingState({
             >
               <span className="sr-only">Loading {label.toLowerCase()} data…</span>
               {["dash", "rep"].includes(pageKey) ? (
-                <div className="data-loading-skeleton overview" aria-hidden="true">
+              <div className={`data-loading-skeleton overview ${theme === "dark" ? "dark" : "light"}`} aria-hidden="true">
                   <div className="data-skeleton-stats">
                     {[1, 2, 3, 4].map((item) => (
                       <div className="data-skeleton-card" key={item}>
@@ -145,7 +149,7 @@ export function ModuleLoadingState({
                   </div>
                 </div>
               ) : (
-                <div className="data-loading-skeleton" aria-hidden="true">
+                <div className={`data-loading-skeleton ${theme === "dark" ? "dark" : "light"}`} aria-hidden="true">
                   <div className="data-skeleton-toolbar">
                     {[1, 2, 3].map((field) => (
                       <span className="data-skeleton-shape filter" key={field} />
@@ -212,13 +216,13 @@ function LoginForm({ onAuthenticated }) {
     try {
       if (apiConfigured) {
         const { user } = await apiLogin(email, form.password.value);
-        const status = await apiGetMigrationStatus();
+        const [status, state] = await Promise.all([apiGetMigrationStatus(), apiGetState()]);
         if (!status.complete) {
           setMigration({ user, localData: await loadLocalDB() });
           setMessage("");
           return;
         }
-        const db = await loadDB({ user, migration: status });
+        const db = await loadDB({ user, migration: status, state });
         applyTheme(db.theme || "light");
         if (onAuthenticated) onAuthenticated(db);
         else window.location.hash = "#/dashboard";
@@ -425,7 +429,7 @@ export function Sidebar({
 }) {
   const link = (k) => {
     const page = PAGES[k];
-    if (!page || !can(user, page.perm)) return null;
+    if (!page || (user ? !can(user, page.perm) : !loading)) return null;
     const Icon = pageIcons[page.href];
     return (
       <a
@@ -460,6 +464,7 @@ export function Sidebar({
             onClick={onToggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            type="button"
           >
             {collapsed ? (
               <PanelLeftOpen aria-hidden="true" size={18} strokeWidth={1.8} />
@@ -472,7 +477,7 @@ export function Sidebar({
           <div className="nl">Main Menu</div>
           {link("dash")}
           {["inv", "tx", "inq", "rep"].map(link)}
-          {can(user, "owner") && (
+          {(!user && loading || user && can(user, "owner")) && (
             <>
               <div className="nl">Management</div>
               {link("staff")}
@@ -482,8 +487,8 @@ export function Sidebar({
           )}
         </nav>
         <div className="who">
-          <b className="who-name">{user.name}</b>
-          <span className="who-role capitalize">{user.role}</span>
+          <b className="who-name">{user?.name || "Loading account…"}</b>
+          <span className="who-role capitalize">{user?.role || "Please wait"}</span>
           {!loading && (
             <button
               className="btn sm logout-btn"
@@ -509,8 +514,13 @@ export function createModulePage(pageKey, Content) {
   const { perm } = PAGES[pageKey];
 
   return function ModulePage() {
-    const [loginDatabase] = useState(() => consumeLoginDatabaseHandoff());
-    const [db, setDb] = useState(loginDatabase);
+    const [initialDatabase] = useState(() => {
+      const loginDatabase = consumeLoginDatabaseHandoff();
+      if (loginDatabase && sessionUser(loginDatabase)) return loginDatabase;
+      const cached = getCachedDB();
+      return cached && sessionUser(cached) ? cached : null;
+    });
+    const [db, setDb] = useState(initialDatabase);
     const [cachedUser] = useState(() => {
       const cached = getCachedDB();
       return cached ? sessionUser(cached) : null;
@@ -518,16 +528,16 @@ export function createModulePage(pageKey, Content) {
     const [loadError, setLoadError] = useState("");
     const [loadAttempt, setLoadAttempt] = useState(0);
     const databaseLoadSequence = useRef(0);
+    const commitSequence = useRef(0);
     const [logoutBusy, setLogoutBusy] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [dialog, ask] = useConfirm();
     const user = db ? sessionUser(db) : null;
     const allowed = Boolean(user && can(user, perm));
-    const theme = db?.theme || "light";
+    const theme = db?.theme || getStoredTheme();
 
     useEffect(() => {
-      if (loginDatabase) return undefined;
       let cancelled = false;
       const sequence = ++databaseLoadSequence.current;
       setLoadError("");
@@ -541,7 +551,7 @@ export function createModulePage(pageKey, Content) {
       return () => {
         cancelled = true;
       };
-    }, [loadAttempt, loginDatabase]);
+    }, [loadAttempt, initialDatabase]);
 
     const acceptAuthenticatedDatabase = (authenticatedDatabase) => {
       databaseLoadSequence.current += 1;
@@ -551,7 +561,7 @@ export function createModulePage(pageKey, Content) {
     };
 
     useLayoutEffect(() => {
-      if (db) applyTheme(theme);
+      applyTheme(theme);
     }, [db, theme]);
 
     useEffect(() => {
@@ -563,9 +573,13 @@ export function createModulePage(pageKey, Content) {
       return () => clearTimeout(timer);
     }, [user, allowed]);
 
-    const commit = async (next) => {
-      await saveDB(next);
+    const commit = (next) => {
       setDb(next);
+      const sequence = ++commitSequence.current;
+      saveDB(next).catch((error) => {
+        if (sequence === commitSequence.current) setDb(db);
+        toast(`Could not save your changes: ${error.message}`, "error");
+      });
     };
 
     async function logout() {
@@ -574,8 +588,9 @@ export function createModulePage(pageKey, Content) {
       try {
         if (apiConfigured) {
           const next = withLog(db, user, "LOGOUT");
-          await apiLogout();
-          await commit({ ...next, session: null });
+          const loggedOut = { ...next, session: null };
+          await Promise.all([apiLogout(), saveDB(loggedOut)]);
+          setDb(loggedOut);
         } else {
           await commit({ ...withLog(db, user, "LOGOUT"), session: null });
         }
@@ -611,6 +626,7 @@ export function createModulePage(pageKey, Content) {
         <ModuleLoadingState
           pageKey={pageKey}
           user={cachedUser}
+          theme={theme}
           menuOpen={menuOpen}
           collapsed={sidebarCollapsed}
           onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
