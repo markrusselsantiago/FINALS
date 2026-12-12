@@ -10,7 +10,6 @@ const additions = [
 ];
 
 const initialSettings = [
-  ["theme", "light"],
   ["state_revision", "0"],
 ];
 
@@ -23,6 +22,7 @@ async function main() {
         [key, value],
       );
     }
+    await pool.execute("DELETE FROM app_settings WHERE setting_key = 'theme'");
 
     for (const [table, column, definition] of additions) {
       const [columns] = await pool.execute(

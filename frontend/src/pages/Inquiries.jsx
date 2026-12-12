@@ -42,7 +42,7 @@ export default function Inquiries() {
   const [user, setUser] = useState(() =>
     initialDatabase ? sessionUser(initialDatabase) : null,
   );
-  const theme = database?.theme || getStoredTheme();
+  const [theme, setTheme] = useState(() => getStoredTheme());
   const [initialError, setInitialError] = useState("");
   const databaseSaveSequence = useRef(0);
   const [search, setSearch] = useState("");
@@ -178,12 +178,10 @@ export default function Inquiries() {
     return true;
   }
 
-  async function updateTheme() {
-    if (!database) return;
-    await persist({
-      ...database,
-      theme: database.theme === "dark" ? "light" : "dark",
-    });
+  function updateTheme() {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    applyTheme(nextTheme);
+    setTheme(nextTheme);
   }
 
   function openInquiry(inquiry) {
@@ -353,7 +351,7 @@ export default function Inquiries() {
     );
 
   const hasAccess = can(user, "inquiries");
-  const isDark = database.theme === "dark";
+  const isDark = theme === "dark";
 
   if (!hasAccess) {
     return (

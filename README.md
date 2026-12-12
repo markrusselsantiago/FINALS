@@ -30,7 +30,7 @@ To build or preview the frontend, run these from the repository root:
 ## Layout
 - `frontend/index.html` - the single Vite entry document.
 - `frontend/src/main.jsx` - hash-based React routing (`#/dashboard`, `#/inventory`, etc.).
-- `frontend/src/lib/core.js` - constants, formatters, IndexedDB-backed local database, auth helpers, theme.
+- `frontend/src/lib/core.js` - constants, formatters, IndexedDB-backed local database, auth helpers, browser-local theme preference.
 - `frontend/src/lib/shell.jsx` - sign-in form, module page wrapper (session + permission guard), sidebar and header.
 - `frontend/src/lib/ui.jsx` - shared table, stat cards, badges, form and confirm dialogs.
 - `frontend/src/components/ui/` - shadcn/ui primitives used by the shared interface.
@@ -39,6 +39,7 @@ To build or preview the frontend, run these from the repository root:
 
 ## Local data
 - The app stores data in IndexedDB in the current browser and site origin; it does not sync between devices.
+- Light/dark mode is a frontend preference stored in browser localStorage, not in the application database.
 - A new database starts empty except for the built-in Owner account. The old localStorage app data is removed on first initialization.
 - `localhost` and the GitHub Pages site use separate browser databases.
 

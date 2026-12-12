@@ -197,6 +197,8 @@ CREATE TABLE IF NOT EXISTS app_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+DELETE FROM app_settings WHERE setting_key = 'theme';
+
 INSERT INTO app_settings(setting_key, setting_value)
-VALUES ('theme', 'light'), ('state_revision', '0')
+VALUES ('state_revision', '0')
 ON CONFLICT (setting_key) DO NOTHING;

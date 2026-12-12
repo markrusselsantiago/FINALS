@@ -223,7 +223,7 @@ function LoginForm({ onAuthenticated }) {
           return;
         }
         const db = await loadDB({ user, migration: status, state });
-        applyTheme(db.theme || "light");
+        applyTheme(getStoredTheme());
         if (onAuthenticated) onAuthenticated(db);
         else window.location.hash = "#/dashboard";
         return;
@@ -258,7 +258,7 @@ function LoginForm({ onAuthenticated }) {
     try {
       await apiImportLegacyState(migration.localData);
       const db = await loadDB({ user: migration.user, migration: { complete: true } });
-      applyTheme(db.theme || "light");
+      applyTheme(getStoredTheme());
       if (onAuthenticated) onAuthenticated(db);
       else window.location.hash = "#/dashboard";
     } catch (error) {
@@ -397,7 +397,7 @@ export function LoginPage() {
     loadDB()
       .then((db) => {
         if (cancelled) return;
-        applyTheme(db.theme || "light");
+        applyTheme(getStoredTheme());
         if (sessionUser(db)) window.location.hash = "#/dashboard";
       })
       .catch((error) => {
@@ -535,7 +535,7 @@ export function createModulePage(pageKey, Content) {
     const [dialog, ask] = useConfirm();
     const user = db ? sessionUser(db) : null;
     const allowed = Boolean(user && can(user, perm));
-    const theme = db?.theme || getStoredTheme();
+    const [theme, setTheme] = useState(() => getStoredTheme());
 
     useEffect(() => {
       let cancelled = false;
@@ -562,7 +562,7 @@ export function createModulePage(pageKey, Content) {
 
     useLayoutEffect(() => {
       applyTheme(theme);
-    }, [db, theme]);
+    }, [theme]);
 
     useEffect(() => {
       if (!user || allowed) return undefined;
@@ -601,12 +601,10 @@ export function createModulePage(pageKey, Content) {
       }
     }
 
-    const toggleTheme = async () => {
-      try {
-        await commit({ ...db, theme: db.theme === "dark" ? "light" : "dark" });
-      } catch (error) {
-        toast(`Could not save your changes: ${error.message}`, "error");
-      }
+    const toggleTheme = () => {
+      const nextTheme = theme === "dark" ? "light" : "dark";
+      applyTheme(nextTheme);
+      setTheme(nextTheme);
     };
 
     if (loadError)

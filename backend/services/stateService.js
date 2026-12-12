@@ -464,7 +464,7 @@ async function syncActivities(connection, rows) {
 
 export async function saveApplicationState(user, data, expectedRevision, changedSections) {
   validateData(data, user);
-  const sectionNames = ["items", "tx", "emps", "users", "inq", "attendance", "runs", "pays", "act", "theme"];
+  const sectionNames = ["items", "tx", "emps", "users", "inq", "attendance", "runs", "pays", "act"];
   const changed = Array.isArray(changedSections) ? new Set(changedSections) : null;
   assert(
     !changed || [...changed].every((section) => sectionNames.includes(section)),
@@ -573,12 +573,6 @@ export async function saveApplicationState(user, data, expectedRevision, changed
       if (sectionChanged("act")) await syncActivities(connection, data.act || []);
     } else if (sectionChanged("act") && data.act?.length) {
       await syncActivities(connection, data.act.slice(0, 5));
-    }
-    if (sectionChanged("theme")) {
-      await connection.execute(
-        "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
-        [data.theme === "dark" ? "dark" : "light"],
-      );
     }
     const nextRevision = currentRevision + 1;
     await connection.execute(
@@ -722,7 +716,6 @@ function normalizeLegacyState(source) {
   data.attendance = data.attendance.map((record) => ({ ...record, deduction: record.deduction ?? 0 }));
   data.runs = data.runs.map((run) => ({ ...run, attendance_deductions: run.attendance_deductions ?? 0 }));
   data.users = data.users.map((account) => ({ ...account, perms: account.perms || [] }));
-  data.theme = source?.theme === "dark" ? "dark" : "light";
   return data;
 }
 
@@ -826,11 +819,6 @@ export async function importIndexedDbState(user, legacyState) {
     await syncAttendance(connection, data.attendance, user);
     await syncPayroll(connection, data.runs, data.pays, user);
     await syncActivities(connection, data.act);
-    await connection.execute(
-      "INSERT INTO app_settings (setting_key, setting_value) VALUES ('theme', ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value",
-      [data.theme],
-    );
-
     const expectedCounts = {
       emps: data.emps.length,
       users: data.users.length,
@@ -883,7 +871,7 @@ export async function readApplicationState(user) {
     transactionStarted = true;
     const queries = {
       settings: connection.query(
-        "SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('theme', 'state_revision', 'idb_migration_v1')",
+        "SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('state_revision', 'idb_migration_v1')",
       ),
       users: owner
         ? connection.query("SELECT id, employee_id, email, name, role, is_active FROM app_users ORDER BY id")
@@ -961,7 +949,6 @@ export async function readApplicationState(user) {
       active: number(account.is_active),
     }));
     const revision = Number(settings.find((setting) => setting.setting_key === "state_revision")?.setting_value || 0);
-    const theme = settings.find((setting) => setting.setting_key === "theme")?.setting_value || "light";
     const migrationComplete = settings.find((setting) => setting.setting_key === "idb_migration_v1")?.setting_value === "complete";
 
     const result = {
@@ -1071,7 +1058,6 @@ export async function readApplicationState(user) {
         })),
         users,
         session: { uid: number(user.id), exp: user.tokenExpiresAt },
-        theme,
       },
     };
     await connection.commit();

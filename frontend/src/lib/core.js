@@ -143,7 +143,6 @@ function createEmptyDatabase() {
     items: [],
     tx: [],
     session: null,
-    theme: "light",
     glassThicknessUnitVersion: 1,
     secretaryAccessVersion: 1,
     runs: [],
@@ -251,6 +250,11 @@ export async function loadLocalDB() {
     db = createEmptyDatabase();
     changed = true;
   }
+  if (Object.prototype.hasOwnProperty.call(db, "theme")) {
+    db = { ...db };
+    delete db.theme;
+    changed = true;
+  }
   if (db.glassThicknessUnitVersion !== GLASS_THICKNESS_UNIT_VERSION) {
     db = migrateGlassThicknessToInches(db);
     changed = true;
@@ -316,8 +320,10 @@ export async function loadDB({ user: initialUser, migration: initialMigration, s
       exp: Date.now() + SESSION_MS,
     });
     if (!session) throw new Error("The API state response did not include the current session.");
+    const remoteData = { ...remote.data };
+    delete remoteData.theme;
     cachedDatabase = {
-      ...remote.data,
+      ...remoteData,
       revision: apiRevision,
       session,
     };
@@ -412,7 +418,7 @@ async function persistDB(db) {
       }
     }
     const changedSections = [
-      "items", "tx", "emps", "users", "inq", "attendance", "runs", "pays", "act", "theme",
+      "items", "tx", "emps", "users", "inq", "attendance", "runs", "pays", "act",
     ].filter((section) => db[section] !== cachedDatabase?.[section]);
     if (movementSnapshots.length && !changedSections.includes("tx")) changedSections.push("tx");
     const result = await apiSaveState(

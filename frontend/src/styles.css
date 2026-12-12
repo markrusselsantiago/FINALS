@@ -918,3 +918,248 @@
   gap: 1.25rem;
 }
 .app-shell .module-layout > :where(*) { min-width: 0; margin-block: 0; }
+
+:root {
+  --motion-fast: 140ms;
+  --motion-medium: 220ms;
+  --motion-slow: 340ms;
+  --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes content-enter {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes dialog-enter {
+  from { opacity: 0; scale: 0.97; translate: 0 10px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes toast-enter {
+  from { opacity: 0; translate: 0 8px; scale: 0.98; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes toast-exit {
+  to { opacity: 0; translate: 0 6px; scale: 0.98; }
+}
+
+@keyframes chart-bar-enter {
+  from { opacity: 0.5; scale: 1 0.15; }
+  to { opacity: 1; scale: 1 1; }
+}
+
+body,
+.app-shell,
+.app-shell .top,
+.app-shell .card,
+.app-shell .account-section,
+.app-shell .tw,
+.app-shell input,
+.app-shell select,
+.app-shell textarea {
+  transition:
+    background-color var(--motion-medium) var(--ease-out),
+    color var(--motion-medium) var(--ease-out),
+    border-color var(--motion-medium) var(--ease-out),
+    box-shadow var(--motion-medium) var(--ease-out);
+}
+
+.app-shell .content {
+  animation: content-enter var(--motion-slow) var(--ease-out) both;
+}
+
+.app-shell .login-card {
+  animation: dialog-enter 420ms var(--ease-out) both;
+}
+
+.app-shell .side {
+  transition: transform 240ms var(--ease-out);
+}
+
+.app-shell .side nav a {
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.app-shell .side nav a:hover {
+  transform: translateX(3px);
+}
+
+.app-shell .sidebar-backdrop,
+.app-shell .inquiry-dialog-backdrop {
+  animation: backdrop-enter 200ms ease-out both;
+}
+
+.app-shell .inquiry-dialog {
+  animation: dialog-enter 260ms var(--ease-out) both;
+}
+
+.app-shell .dashboard-page .dashboard-stats .sc,
+.app-shell .reports-page .report-stats .sc {
+  transition:
+    transform 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out);
+}
+
+.app-shell .dashboard-page .dashboard-stats .sc:hover,
+.app-shell .reports-page .report-stats .sc:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgb(16 40 61 / 0.09);
+}
+
+.app-shell .cards > .sc:nth-child(1) { animation: content-enter 300ms 20ms var(--ease-out) both; }
+.app-shell .cards > .sc:nth-child(2) { animation: content-enter 300ms 60ms var(--ease-out) both; }
+.app-shell .cards > .sc:nth-child(3) { animation: content-enter 300ms 100ms var(--ease-out) both; }
+.app-shell .cards > .sc:nth-child(4) { animation: content-enter 300ms 140ms var(--ease-out) both; }
+.app-shell .cards > .sc:nth-child(5) { animation: content-enter 300ms 180ms var(--ease-out) both; }
+
+.app-shell .tw {
+  transition:
+    border-color var(--motion-medium) var(--ease-out),
+    box-shadow var(--motion-medium) var(--ease-out);
+}
+
+.app-shell .tw:hover {
+  border-color: color-mix(in srgb, var(--pr) 18%, var(--bd));
+  box-shadow: 0 8px 22px rgb(16 40 61 / 0.055);
+}
+
+.app-shell .tw tbody tr {
+  transition: background-color var(--motion-fast) ease;
+}
+
+.app-shell .tw tbody tr:hover {
+  background-color: color-mix(in srgb, var(--pr) 5%, var(--sf));
+}
+
+.app-shell .bp > i {
+  transform-origin: bottom;
+  transition: height 450ms var(--ease-out);
+  animation: chart-bar-enter 500ms var(--ease-out) both;
+}
+
+.app-shell .bc:nth-child(2) .bp > i { animation-delay: 35ms; }
+.app-shell .bc:nth-child(3) .bp > i { animation-delay: 70ms; }
+.app-shell .bc:nth-child(4) .bp > i { animation-delay: 105ms; }
+.app-shell .bc:nth-child(5) .bp > i { animation-delay: 140ms; }
+.app-shell .bc:nth-child(6) .bp > i { animation-delay: 175ms; }
+.app-shell .bc:nth-child(7) .bp > i { animation-delay: 210ms; }
+
+.app-shell .btn {
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out),
+    filter var(--motion-fast) var(--ease-out);
+}
+
+.app-shell .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgb(16 40 61 / 0.12);
+}
+
+.app-shell .btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+  box-shadow: none;
+}
+
+.app-shell .btn svg {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.app-shell .btn:hover:not(:disabled) svg {
+  transform: scale(1.08);
+}
+
+.app-shell input,
+.app-shell select,
+.app-shell textarea {
+  transition:
+    background-color var(--motion-medium) var(--ease-out),
+    color var(--motion-medium) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
+}
+
+.app-shell input:focus,
+.app-shell select:focus,
+.app-shell textarea:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 14%, transparent);
+}
+
+.app-shell dialog[open] {
+  animation: dialog-enter 220ms var(--ease-out) both;
+}
+
+.app-shell dialog[open]::backdrop {
+  animation: backdrop-enter 180ms ease-out both;
+}
+
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"] {
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+
+[data-slot="dialog-overlay"][data-starting-style],
+[data-slot="dialog-overlay"][data-ending-style],
+[data-slot="alert-dialog-overlay"][data-starting-style],
+[data-slot="alert-dialog-overlay"][data-ending-style] {
+  opacity: 0;
+}
+
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  transition:
+    opacity 200ms ease-out,
+    scale 240ms var(--ease-out),
+    translate 240ms var(--ease-out);
+}
+
+[data-slot="dialog-content"][data-starting-style],
+[data-slot="dialog-content"][data-ending-style],
+[data-slot="alert-dialog-content"][data-starting-style],
+[data-slot="alert-dialog-content"][data-ending-style] {
+  opacity: 0;
+  scale: 0.97;
+  translate: 0 8px;
+}
+
+.toasts {
+  pointer-events: none;
+}
+
+.toast {
+  animation:
+    toast-enter 240ms var(--ease-out) both,
+    toast-exit 220ms ease-in 3.78s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
