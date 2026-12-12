@@ -59,6 +59,7 @@ export default function Inquiries() {
   const [replyError, setReplyError] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toast, setToast] = useState("");
@@ -188,6 +189,7 @@ export default function Inquiries() {
   function openInquiry(inquiry) {
     setActiveInquiry(inquiry);
     setNote("");
+    setNoteError("");
     setPhotoError("");
   }
 
@@ -254,11 +256,16 @@ export default function Inquiries() {
     if (!activeInquiry || !database || !user) return;
 
     const cleanNote = note.trim();
+    if (!cleanNote) {
+      setNoteError("Enter a follow-up or quotation note before saving.");
+      return;
+    }
     if (cleanNote.length > 1000) {
-      setInitialError("Follow-up notes must be 1,000 characters or fewer.");
+      setNoteError("Follow-up notes must be 1,000 characters or fewer.");
       return;
     }
 
+    setNoteError("");
     const updatedAt = new Date().toLocaleString("sv-SE");
     const nextInquiries = inquiries.map((inquiry) =>
       inquiry.id === activeInquiry.id
@@ -611,10 +618,14 @@ export default function Inquiries() {
                 Add follow-up / quotation note
                 <textarea
                   maxLength="1000"
-                  onChange={(event) => setNote(event.target.value)}
+                  onChange={(event) => {
+                    setNote(event.target.value);
+                    setNoteError("");
+                  }}
                   value={note}
                 />
               </label>
+              {noteError && <div className="msg" role="alert">{noteError}</div>}
               {initialError && (
                 <div className="msg" role="alert">
                   {initialError}
@@ -631,7 +642,7 @@ export default function Inquiries() {
                 </button>
                 <button
                   className="btn"
-                  disabled={savingInquiry || !note.trim()}
+                  disabled={savingInquiry}
                   aria-busy={savingInquiry}
                   type="submit"
                 >
